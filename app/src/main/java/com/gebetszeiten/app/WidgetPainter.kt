@@ -143,8 +143,11 @@ internal object WidgetPainter {
         c.drawRoundRect(RectF(r.left + half, r.top + half, r.right - half, r.bottom - half), rad - half, rad - half, bp)
     }
 
-    /** Kachel wie .c in der Vorschau (Name, Uhrzeit, Countdown). */
-    private fun tile(pen: Pen, r: RectF, frosted: Bitmap, name: String, time: String, rest: String, running: Boolean) {
+    /**
+     * Kachel (Name, Uhrzeit, Countdown). Beim laufenden Gebet steht rot „vor“ und darunter, wie lange es schon
+     * läuft. Alle Kacheln reservieren dieselbe Höhe, damit Namen und Uhrzeiten auf einer Linie bleiben.
+     */
+    private fun tile(pen: Pen, r: RectF, frosted: Bitmap, name: String, time: String, rest: String, running: Boolean, agoMs: Long = 0L) {
         val u = pen.u
         glass(pen.c, r, 13f * u, frosted, u, if (running) GLASS_RUN else GLASS, if (running) BORDER_RUN else BORDER, if (running) 1.5f else 1f)
         val pn = pen.paint(11f, 600, WHITE)
@@ -152,14 +155,19 @@ internal object WidgetPainter {
         val pt = pen.paint(15f, 700, WHITE, tnum = true)
         pen.fit(time, pt, r.width() - 4f * u, 11f)
         val pr = pen.paint(10f, 600, if (running) RED else GREEN, tnum = true)
-        pen.fit(rest, pr, r.width() - 4f * u, 8f)
-        val hN = pen.lineH(pn); val hT = pen.lineH(pt); val hR = max(pen.lineH(pr), 12f * u)
-        val total = hN + u + hT + u + hR
+        val restTop = if (running) t("w_ago", "").trim() else rest
+        val restBottom = if (running) cd(agoMs) else ""
+        pen.fit(restTop, pr, r.width() - 4f * u, 8f)
+        val pr2 = pen.paint(10f, 600, RED, tnum = true)
+        pen.fit(restBottom, pr2, r.width() - 4f * u, 8f)
+        val hN = pen.lineH(pn); val hT = pen.lineH(pt); val hR = max(pen.lineH(pr), 12f * u); val hR2 = max(pen.lineH(pr2), 12f * u)
+        val total = hN + u + hT + u + hR + hR2
         var y = r.top + (r.height() - total) / 2f
         val cx = r.centerX()
         pen.text(name, cx, y, pn, 1); y += hN + u
         pen.text(time, cx, y, pt, 1); y += hT + u
-        pen.text(rest, cx, y + (hR - pen.lineH(pr)) / 2f, pr, 1)
+        pen.text(restTop, cx, y + (hR - pen.lineH(pr)) / 2f, pr, 1); y += hR
+        if (restBottom.isNotEmpty()) pen.text(restBottom, cx, y + (hR2 - pen.lineH(pr2)) / 2f, pr2, 1)
     }
 
     // ---------- Daten ----------
@@ -316,7 +324,7 @@ internal object WidgetPainter {
         var x = 8f * u
         for (e in items) {
             val running = e == chn.cur
-            tile(pen, RectF(x, 8f * u, x + tw, h - 8f * u), frosted, short(e), Fmt.time(e.at), if (running) t("w_ago", cd(now - e.at)) else cd(e.at - now), running)
+            tile(pen, RectF(x, 8f * u, x + tw, h - 8f * u), frosted, short(e), Fmt.time(e.at), cd(e.at - now), running, now - e.at)
             x += tw + gap
         }
     }
@@ -355,7 +363,7 @@ internal object WidgetPainter {
         for (kd in kinds) {
             val running = chn.cur.kind == kd
             val e = if (running) chn.cur else all.firstOrNull { it.kind == kd && it.at > now }
-            if (e != null) tile(pen, RectF(x, y, x + tw, h - 12f * u), frosted, short(e), Fmt.time(e.at), if (running) t("w_ago", cd(now - e.at)) else cd(e.at - now), running)
+            if (e != null) tile(pen, RectF(x, y, x + tw, h - 12f * u), frosted, short(e), Fmt.time(e.at), cd(e.at - now), running, now - e.at)
             x += tw + gap
         }
     }

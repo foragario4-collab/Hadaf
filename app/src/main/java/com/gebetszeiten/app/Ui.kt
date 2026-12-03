@@ -52,11 +52,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 /**
  * Apple-artiger Tipp-Effekt: kein eckiger grauer Kasten, sondern kurz kleiner und blasser.
  */
-fun Modifier.tap(enabled: Boolean = true, scale: Float = 0.96f, onClick: () -> Unit): Modifier = composed {
+fun Modifier.tap(enabled: Boolean = true, scale: Float = 0.96f, dim: Boolean = true, onClick: () -> Unit): Modifier = composed {
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
     val sc by animateFloatAsState(if (pressed) scale else 1f, label = "tapScale")
-    val al by animateFloatAsState(if (pressed) 0.6f else 1f, label = "tapAlpha")
+    val al by animateFloatAsState(if (pressed && dim) 0.6f else 1f, label = "tapAlpha")
     this
         .graphicsLayer {
             scaleX = sc

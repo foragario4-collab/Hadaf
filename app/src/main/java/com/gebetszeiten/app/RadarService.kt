@@ -233,7 +233,7 @@ class RadarService : Service(), LocationListener {
         val custom = Prefs.notifDesign && near != null && !gpsOff && Build.VERSION.SDK_INT < 36
         val extras = Bundle().apply { putBoolean("android.requestPromotedOngoing", !custom) }
         val b = Notification.Builder(this, Notifs.CH_LIVE)
-            .setSmallIcon(R.drawable.ic_live_blank)
+            .setSmallIcon(R.drawable.ic_live_moon)
             .setColor(0xFF0B6E5F.toInt())
             .setContentTitle(title)
             .setContentText(line1)

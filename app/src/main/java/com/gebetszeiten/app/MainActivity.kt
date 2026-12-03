@@ -10,6 +10,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.offset
 import dev.chrisbanes.haze.haze
 import dev.chrisbanes.haze.hazeChild
 import androidx.compose.foundation.layout.asPaddingValues
@@ -180,11 +182,15 @@ fun App() {
 private fun TabBar(tab: Int, haze: dev.chrisbanes.haze.HazeState, modifier: Modifier = Modifier, onTab: (Int) -> Unit) {
     val p = LocalPal.current
     val shape = RoundedCornerShape(31.dp)
+    val pillShape = RoundedCornerShape(26.dp)
     // schwebende Glas-Kapsel: Hintergrund wird weichgezeichnet und leicht getönt (wie in der Vorschau)
     val glassTint = if (p.dark) Color(0x851E2028) else Color(0x8CFFFFFF)
     val glassFallback = if (p.dark) Color(0xE61E2028) else Color(0xEBFFFFFF)
     val rim = if (p.dark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.8f)
     val idle = if (p.dark) Color(0xBFEBEBF5) else Color(0xFF3C3C43)
+    // Glas-Schieber: eine einzige Pille, die zum gewählten Tab gleitet (keine zwei Markierungen gleichzeitig)
+    val pillColor = if (p.dark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.9f)
+    val pillRim = if (p.dark) Color.White.copy(alpha = 0.12f) else Color.White
     Box(
         modifier
             .fillMaxWidth()
@@ -192,7 +198,7 @@ private fun TabBar(tab: Int, haze: dev.chrisbanes.haze.HazeState, modifier: Modi
             .padding(start = 18.dp, end = 18.dp, bottom = 12.dp),
         contentAlignment = Alignment.Center
     ) {
-        Row(
+        androidx.compose.foundation.layout.BoxWithConstraints(
             Modifier
                 .widthIn(max = 440.dp)
                 .fillMaxWidth()
@@ -212,24 +218,36 @@ private fun TabBar(tab: Int, haze: dev.chrisbanes.haze.HazeState, modifier: Modi
                 .border(1.dp, rim, shape)
                 .padding(5.dp)
         ) {
-            listOf(t("tab_today"), t("tab_qibla"), t("tab_map")).forEachIndexed { i, label ->
-                val active = i == tab
-                val c by animateColorAsState(if (active) p.accentText else idle, label = "tabColor")
-                val pill by animateColorAsState(
-                    if (!active) Color.Transparent else if (p.dark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.92f),
-                    label = "tabPill"
-                )
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(26.dp))
-                        .background(pill)
-                        .tap(scale = 0.92f) { onTab(i) },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+            val itemW = maxWidth / 3
+            val x by androidx.compose.animation.core.animateDpAsState(
+                itemW * tab,
+                androidx.compose.animation.core.spring(dampingRatio = 0.78f, stiffness = 420f),
+                label = "glasSchieber"
+            )
+            // offset spiegelt sich bei Rechts-nach-links automatisch – passt zur Reihenfolge der Tabs
+            Box(
+                Modifier
+                    .offset(x = x)
+                    .width(itemW)
+                    .fillMaxHeight()
+                    .then(if (p.dark) Modifier else Modifier.shadow(3.dp, pillShape, ambientColor = Color.Black.copy(alpha = 0.12f), spotColor = Color.Black.copy(alpha = 0.12f)))
+                    .clip(pillShape)
+                    .background(pillColor)
+                    .border(0.5.dp, pillRim, pillShape)
+            )
+            Row(Modifier.fillMaxSize()) {
+                listOf(t("tab_today"), t("tab_qibla"), t("tab_map")).forEachIndexed { i, label ->
+                    val active = i == tab
+                    val c by animateColorAsState(if (active) p.accentText else idle, label = "tabColor")
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .tap(scale = 0.92f, dim = false) { onTab(i) },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
                         Canvas(Modifier.size(24.dp)) {
                             val s = size.minDimension
                             val sw = s * 0.075f
@@ -279,7 +297,8 @@ private fun TabBar(tab: Int, haze: dev.chrisbanes.haze.HazeState, modifier: Modi
                             }
                         }
                     }
-                    Txt(label, 11, FontWeight.SemiBold, c, maxLines = 1, modifier = Modifier.padding(top = 2.dp))
+                        Txt(label, 11, FontWeight.SemiBold, c, maxLines = 1, modifier = Modifier.padding(top = 2.dp))
+                    }
                 }
             }
         }
