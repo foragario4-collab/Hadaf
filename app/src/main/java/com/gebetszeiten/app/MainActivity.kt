@@ -10,6 +10,11 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -121,21 +126,25 @@ fun App() {
             return@CompositionLocalProvider
         }
         Box(Modifier.fillMaxSize()) {
-            Column(Modifier.fillMaxSize().background(pal.bg)) {
+            // Platz der schwebenden Leiste: 62 Leiste + 12 Abstand unten + 10 Luft + Gestenleiste
+            val navBottom = WindowInsets.navigationBars
+                .asPaddingValues().calculateBottomPadding()
+            Box(Modifier.fillMaxSize().background(pal.bg)) {
                 Box(
                     Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
+                        .fillMaxSize()
                         // „Heute“ zeichnet den Himmel bis unter die Statusleiste
                         .then(if (tab == 0) Modifier else Modifier.windowInsetsPadding(WindowInsets.statusBars))
                 ) {
-                    when (tab) {
-                        0 -> TodayScreen(v, onSettings = { showSettings = true }, onOpenMap = { tab = 2 })
-                        1 -> QiblaScreen(v)
-                        else -> MapScreen(v)
+                    CompositionLocalProvider(LocalBottomBar provides navBottom + 84.dp) {
+                        when (tab) {
+                            0 -> TodayScreen(v, onSettings = { showSettings = true }, onOpenMap = { tab = 2 })
+                            1 -> QiblaScreen(v)
+                            else -> MapScreen(v)
+                        }
                     }
                 }
-                TabBar(tab) { tab = it }
+                TabBar(tab, Modifier.align(Alignment.BottomCenter)) { tab = it }
             }
             // Einstellungen als eigene Seite über allem (Knopf oben rechts in „Heute“)
             androidx.compose.animation.AnimatedVisibility(
@@ -162,34 +171,49 @@ fun App() {
 }
 
 @Composable
-private fun TabBar(tab: Int, onTab: (Int) -> Unit) {
+private fun TabBar(tab: Int, modifier: Modifier = Modifier, onTab: (Int) -> Unit) {
     val p = LocalPal.current
-    Column(
-        Modifier
+    val shape = RoundedCornerShape(31.dp)
+    // schwebende Glas-Kapsel: Hintergrund scheint durch, hell/dunkel passend
+    val glassBg = if (p.dark) Color(0xBF1E2028) else Color(0xD9FFFFFF)
+    val rim = if (p.dark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.8f)
+    val idle = if (p.dark) Color(0xBFEBEBF5) else Color(0xFF3C3C43)
+    Box(
+        modifier
             .fillMaxWidth()
-            .background(if (p.dark) Color(0xF21C1C1E) else Color(0xF5F9F9F9))
             .windowInsetsPadding(WindowInsets.navigationBars)
+            .padding(start = 18.dp, end = 18.dp, bottom = 12.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Box(Modifier.fillMaxWidth().height(0.5.dp).background(p.line))
         Row(
-            Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 12.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly
+            Modifier
+                .widthIn(max = 440.dp)
+                .fillMaxWidth()
+                .height(62.dp)
+                .shadow(14.dp, shape, ambientColor = Color.Black.copy(alpha = 0.25f), spotColor = Color.Black.copy(alpha = 0.3f))
+                .clip(shape)
+                .background(glassBg)
+                .border(1.dp, rim, shape)
+                .padding(5.dp)
         ) {
             listOf(t("tab_today"), t("tab_qibla"), t("tab_map")).forEachIndexed { i, label ->
                 val active = i == tab
-                val c by animateColorAsState(if (active) p.accentText else p.sub, label = "tabColor")
-                val pill by animateColorAsState(if (active) p.accentText.copy(alpha = 0.13f) else Color.Transparent, label = "tabPill")
+                val c by animateColorAsState(if (active) p.accentText else idle, label = "tabColor")
+                val pill by animateColorAsState(
+                    if (!active) Color.Transparent else if (p.dark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.92f),
+                    label = "tabPill"
+                )
                 Column(
                     Modifier
                         .weight(1f)
-                        .tap(scale = 0.9f) { onTab(i) }
-                        .padding(top = 6.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(26.dp))
+                        .background(pill)
+                        .tap(scale = 0.92f) { onTab(i) },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
                 ) {
-                    Box(
-                        Modifier.size(56.dp, 30.dp).clip(RoundedCornerShape(15.dp)).background(pill),
-                        contentAlignment = Alignment.Center
-                    ) {
+                    Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
                         Canvas(Modifier.size(24.dp)) {
                             val s = size.minDimension
                             val sw = s * 0.075f
@@ -239,7 +263,7 @@ private fun TabBar(tab: Int, onTab: (Int) -> Unit) {
                             }
                         }
                     }
-                    Txt(label, 10, if (active) FontWeight.SemiBold else FontWeight.Medium, c, maxLines = 1)
+                    Txt(label, 11, FontWeight.SemiBold, c, maxLines = 1, modifier = Modifier.padding(top = 2.dp))
                 }
             }
         }

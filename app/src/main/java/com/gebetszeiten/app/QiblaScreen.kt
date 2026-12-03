@@ -121,7 +121,7 @@ fun QiblaScreen(v: Int) {
     val lowAcc = hasSensor && accuracy <= SensorManager.SENSOR_STATUS_ACCURACY_LOW
     val bgColor = if (p.dark) Color.Black else p.bg
 
-    Column(Modifier.fillMaxSize().background(bgColor).padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 12.dp)) {
+    Column(Modifier.fillMaxSize().background(bgColor).padding(horizontal = 16.dp).padding(top = 12.dp, bottom = LocalBottomBar.current)) {
         // Titel mittig; Leiste oben, runder Kompass darunter – beides auf einer Seite
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Txt(t("tab_qibla"), 28, FontWeight.Bold, align = TextAlign.Center)

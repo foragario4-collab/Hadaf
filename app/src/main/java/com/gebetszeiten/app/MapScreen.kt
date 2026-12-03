@@ -569,7 +569,7 @@ fun MapScreen(v: Int) {
                     Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .padding(10.dp)
+                        .padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = LocalBottomBar.current + 4.dp)
                         .shadow(6.dp, RoundedCornerShape(16.dp))
                         .clip(RoundedCornerShape(16.dp))
                         .background(p.card)

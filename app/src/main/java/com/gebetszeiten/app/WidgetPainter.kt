@@ -91,6 +91,8 @@ internal object WidgetPainter {
     // Farben aus der Vorschau
     const val WHITE = 0xFFFFFFFF.toInt()
     const val GREEN = 0xFF7CF0C8.toInt()
+    /** Laufendes Gebet: seit wann es begonnen hat */
+    const val RED = 0xFFFF8A80.toInt()
     private const val GLASS = 0x4D0E1426          // rgba(14,20,38,.30)
     private val GLASS_RUN = 0x8C0E1426.toInt()  // rgba(14,20,38,.55) – laufendes Gebet
     private const val GLASS_IQ = 0x610E3C32       // rgba(14,60,50,.38)
@@ -149,7 +151,7 @@ internal object WidgetPainter {
         pen.fit(name, pn, r.width() - 2f * u, 8f)
         val pt = pen.paint(15f, 700, WHITE, tnum = true)
         pen.fit(time, pt, r.width() - 4f * u, 11f)
-        val pr = pen.paint(10f, 600, if (running) WHITE else GREEN, tnum = true)
+        val pr = pen.paint(10f, 600, if (running) RED else GREEN, tnum = true)
         pen.fit(rest, pr, r.width() - 4f * u, 8f)
         val hN = pen.lineH(pn); val hT = pen.lineH(pt); val hR = max(pen.lineH(pr), 12f * u)
         val total = hN + u + hT + u + hR
@@ -314,7 +316,7 @@ internal object WidgetPainter {
         var x = 8f * u
         for (e in items) {
             val running = e == chn.cur
-            tile(pen, RectF(x, 8f * u, x + tw, h - 8f * u), frosted, short(e), Fmt.time(e.at), if (running) t("w_now") else cd(e.at - now), running)
+            tile(pen, RectF(x, 8f * u, x + tw, h - 8f * u), frosted, short(e), Fmt.time(e.at), if (running) t("w_ago", cd(now - e.at)) else cd(e.at - now), running)
             x += tw + gap
         }
     }
@@ -353,7 +355,7 @@ internal object WidgetPainter {
         for (kd in kinds) {
             val running = chn.cur.kind == kd
             val e = if (running) chn.cur else all.firstOrNull { it.kind == kd && it.at > now }
-            if (e != null) tile(pen, RectF(x, y, x + tw, h - 12f * u), frosted, short(e), Fmt.time(e.at), if (running) t("w_now") else cd(e.at - now), running)
+            if (e != null) tile(pen, RectF(x, y, x + tw, h - 12f * u), frosted, short(e), Fmt.time(e.at), if (running) t("w_ago", cd(now - e.at)) else cd(e.at - now), running)
             x += tw + gap
         }
     }
@@ -490,7 +492,9 @@ internal object WidgetPainter {
             pTime.alpha = alpha
             val tW = max(46f * u, pen.width(time, pTime))
             pen.text(time, x1, row.centerY() - pen.lineH(pTime) / 2f, pTime, 2)
-            val rest = if (running) t("w_now") else if (past) "" else cd(e.at - now)
+            // laufendes Gebet: rot, wie lange es schon läuft („vor 1:10“)
+            val rest = if (running) t("w_ago", cd(now - e.at)) else if (past) "" else cd(e.at - now)
+            pRest.color = if (running) RED else GREEN
             pRest.alpha = alpha
             val restRight = x1 - tW - 8f * u
             if (rest.isNotEmpty()) pen.text(rest, restRight, row.centerY() - pen.lineH(pRest) / 2f, pRest, 2)

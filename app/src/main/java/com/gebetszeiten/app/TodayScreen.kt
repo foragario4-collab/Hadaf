@@ -138,7 +138,7 @@ fun TodayScreen(v: Int, onSettings: () -> Unit = {}, onOpenMap: () -> Unit = {})
         androidx.compose.runtime.CompositionLocalProvider(LocalPal provides gPal) {
             BoxWithConstraints(
                 Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)
-                    .padding(horizontal = 16.dp).padding(top = 6.dp, bottom = 12.dp)
+                    .padding(horizontal = 16.dp).padding(top = 6.dp, bottom = LocalBottomBar.current)
             ) {
                 // Passt nicht alles auf den Bildschirm (viele Zeilen, Moschee-Karte, Hinweis), wird es Stufe für Stufe
                 // kompakter – nie rutscht etwas unter die Tab-Leiste und nie muss man scrollen

@@ -159,11 +159,14 @@ fun BoxScope.MosqueBottomSheet(
     var parentPx by remember { mutableFloatStateOf(0f) }
     val peekDp = 72.dp
     val peekPx = with(density) { peekDp.toPx() }
-    val listMaxPx = maxOf(peekPx + 1f, if (parentPx > 0f) parentPx * 0.86f else with(density) { 420.dp.toPx() })
+    // Unten liegt die schwebende Leiste: das Blatt geht darunter weiter, alle Höhen zählen ab ihrer Oberkante
+    val barDp = LocalBottomBar.current
+    val barPx = with(density) { barDp.toPx() }
+    val listMaxPx = maxOf(peekPx + 1f, if (parentPx > 0f) parentPx * 0.86f - barPx else with(density) { 420.dp.toPx() })
     // Moschee angetippt: halb offen (Route + Zeiten) oder ganz hochgezogen (alles auf einem Bildschirm)
     // ganz oben bleibt die Statusleiste frei (sonst lag die Route unter Uhrzeit und Akku)
     val topInset = WindowInsets.statusBars.getTop(density).toFloat()
-    val fullPx = maxOf(peekPx + 1f, if (parentPx > 0f) parentPx - topInset - with(density) { 8.dp.toPx() } else with(density) { 640.dp.toPx() })
+    val fullPx = maxOf(peekPx + 1f, if (parentPx > 0f) parentPx - barPx - topInset - with(density) { 8.dp.toPx() } else with(density) { 640.dp.toPx() })
     // Halb offen ist genau so hoch wie Kopf + Inhalt der halben Ansicht – kein leerer Platz darunter
     var headerPx by remember { mutableFloatStateOf(0f) }
     var halfPx by remember(selected?.id) { mutableFloatStateOf(0f) }
@@ -330,10 +333,11 @@ fun BoxScope.MosqueBottomSheet(
         Modifier
             .align(Alignment.BottomCenter)
             .fillMaxWidth()
-            .height(with(density) { h.value.coerceIn(peekPx, maxPx).toDp() })
+            .height(with(density) { h.value.coerceIn(peekPx, maxPx).toDp() } + barDp)
             .shadow(10.dp, RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
             .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
             .background(p.card)
+            .padding(bottom = barDp)
             .nestedScroll(sheetScroll)
     ) {
         // Griff + Kopf: ziehen oder antippen
