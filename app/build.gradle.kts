@@ -12,8 +12,8 @@ android {
         applicationId = "com.gebetszeiten.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 69
-        versionName = "6.5.4"
+        versionCode = 70
+        versionName = "6.6"
         // Nummer des GitHub-Builds (für das In-App-Update)
         buildConfigField("int", "BUILD_RUN", System.getenv("GITHUB_RUN_NUMBER") ?: "0")
     }
@@ -38,7 +38,9 @@ android {
             signingConfig = signingConfigs.getByName("fest")
         }
         release {
-            isMinifyEnabled = false
+            // R8 optimiert Compose stark (flüssiger); Namen bleiben erhalten (siehe proguard-rules.pro)
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName("fest")
         }
     }
@@ -71,4 +73,6 @@ dependencies {
     implementation("org.maplibre.gl:android-sdk:11.5.2")
     // echte Unschärfe hinter Glasflächen (Leiste unten), wie bei iOS
     implementation("dev.chrisbanes.haze:haze:1.1.1")
+    // installiert die mitgelieferten Profile von Compose: Code wird vorab übersetzt statt beim Scrollen (ohne Play Store nötig)
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
 }

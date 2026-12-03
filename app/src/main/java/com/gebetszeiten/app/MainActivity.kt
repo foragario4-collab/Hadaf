@@ -10,6 +10,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.offset
 import dev.chrisbanes.haze.haze
@@ -57,6 +58,20 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 
 class MainActivity : ComponentActivity() {
+    /** Höchste Bildrate des Displays (z. B. 120 Hz) anfordern, solange die App offen ist. */
+    private fun highRefresh() {
+        if (Build.VERSION.SDK_INT < 30) return
+        try {
+            val d = display ?: return
+            val cur = d.mode
+            val best = d.supportedModes
+                .filter { it.physicalWidth == cur.physicalWidth && it.physicalHeight == cur.physicalHeight }
+                .maxByOrNull { it.refreshRate } ?: return
+            window.attributes = window.attributes.also { it.preferredDisplayModeId = best.modeId }
+        } catch (e: Exception) {
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Prefs.init(this)
@@ -67,6 +82,7 @@ class MainActivity : ComponentActivity() {
         SkyShader.warmUp()
         Notifs.channels(this)
         enableEdgeToEdge()
+        highRefresh()
         if (Prefs.setupDone && Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
@@ -148,7 +164,18 @@ fun App() {
                         when (tab) {
                             0 -> TodayScreen(v, onSettings = { showSettings = true }, onOpenMap = { tab = 2 })
                             1 -> QiblaScreen(v)
-                            else -> MapScreen(v)
+                        }
+                        // Karte bleibt nach dem ersten Öffnen bestehen (nur versteckt) – kein langsames Neuaufbauen
+                        // bei jedem Tab-Wechsel. Versteckt liegt sie außerhalb des Bildschirms: nicht sichtbar, nicht antippbar.
+                        var mapAlive by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+                        if (tab == 2) mapAlive = true
+                        if (mapAlive) {
+                            Box(
+                                Modifier
+                                    .fillMaxSize()
+                                    .offset { androidx.compose.ui.unit.IntOffset(if (tab == 2) 0 else 100_000, 0) }
+                                    .graphicsLayer { alpha = if (tab == 2) 1f else 0f }
+                            ) { MapScreen(v) }
                         }
                     }
                 }
