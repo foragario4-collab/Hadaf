@@ -210,7 +210,7 @@ object Notifs {
         val night = isMid || ev.kind == Kind.LAST_THIRD
         val col = if (night) 0xFF5E5CE6.toInt() else ACCENT
         val b = Notification.Builder(ctx, CH_LIVE)
-            .setSmallIcon(R.drawable.ic_live_moon)
+            .setSmallIcon(R.drawable.ic_live_dot)
             .setColor(col)
             .setContentTitle(t("n_at", ev.title, Fmt.time(ev.at)))
             .setContentText(if (isMid) t("n_end_isha") else if (isSun) t("end_fajr") else t("n_countdown"))
