@@ -10,6 +10,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import dev.chrisbanes.haze.haze
+import dev.chrisbanes.haze.hazeChild
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -129,10 +131,14 @@ fun App() {
             // Platz der schwebenden Leiste: 62 Leiste + 12 Abstand unten + 10 Luft + Gestenleiste
             val navBottom = WindowInsets.navigationBars
                 .asPaddingValues().calculateBottomPadding()
+            // Inhalt wird für die Glas-Leiste mitgeschnitten und dort weichgezeichnet
+            val haze = androidx.compose.runtime.remember { dev.chrisbanes.haze.HazeState() }
             Box(Modifier.fillMaxSize().background(pal.bg)) {
                 Box(
                     Modifier
                         .fillMaxSize()
+                        .background(pal.bg)
+                        .then(Modifier.haze(state = haze))
                         // „Heute“ zeichnet den Himmel bis unter die Statusleiste
                         .then(if (tab == 0) Modifier else Modifier.windowInsetsPadding(WindowInsets.statusBars))
                 ) {
@@ -144,7 +150,7 @@ fun App() {
                         }
                     }
                 }
-                TabBar(tab, Modifier.align(Alignment.BottomCenter)) { tab = it }
+                TabBar(tab, haze, Modifier.align(Alignment.BottomCenter)) { tab = it }
             }
             // Einstellungen als eigene Seite über allem (Knopf oben rechts in „Heute“)
             androidx.compose.animation.AnimatedVisibility(
@@ -171,11 +177,12 @@ fun App() {
 }
 
 @Composable
-private fun TabBar(tab: Int, modifier: Modifier = Modifier, onTab: (Int) -> Unit) {
+private fun TabBar(tab: Int, haze: dev.chrisbanes.haze.HazeState, modifier: Modifier = Modifier, onTab: (Int) -> Unit) {
     val p = LocalPal.current
     val shape = RoundedCornerShape(31.dp)
-    // schwebende Glas-Kapsel: Hintergrund scheint durch, hell/dunkel passend
-    val glassBg = if (p.dark) Color(0xBF1E2028) else Color(0xD9FFFFFF)
+    // schwebende Glas-Kapsel: Hintergrund wird weichgezeichnet und leicht getönt (wie in der Vorschau)
+    val glassTint = if (p.dark) Color(0x851E2028) else Color(0x8CFFFFFF)
+    val glassFallback = if (p.dark) Color(0xE61E2028) else Color(0xEBFFFFFF)
     val rim = if (p.dark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.8f)
     val idle = if (p.dark) Color(0xBFEBEBF5) else Color(0xFF3C3C43)
     Box(
@@ -192,7 +199,16 @@ private fun TabBar(tab: Int, modifier: Modifier = Modifier, onTab: (Int) -> Unit
                 .height(62.dp)
                 .shadow(14.dp, shape, ambientColor = Color.Black.copy(alpha = 0.25f), spotColor = Color.Black.copy(alpha = 0.3f))
                 .clip(shape)
-                .background(glassBg)
+                .hazeChild(
+                    state = haze,
+                    style = dev.chrisbanes.haze.HazeStyle(
+                        backgroundColor = p.bg,
+                        tints = listOf(dev.chrisbanes.haze.HazeTint(glassTint)),
+                        blurRadius = 22.dp,
+                        noiseFactor = 0.04f,
+                        fallbackTint = dev.chrisbanes.haze.HazeTint(glassFallback)
+                    )
+                )
                 .border(1.dp, rim, shape)
                 .padding(5.dp)
         ) {

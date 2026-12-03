@@ -431,7 +431,7 @@ fun MapScreen(v: Int) {
                 modifier = Modifier.fillMaxSize(),
                 factory = { c ->
                     MapLibre.getInstance(c)
-                    MapView(c).apply {
+                    MapView(c, org.maplibre.android.maps.MapLibreMapOptions.createFromAttributes(c).textureMode(true)).apply {
                         onCreate(null)
                         onStart()
                         onResume()

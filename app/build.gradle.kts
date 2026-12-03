@@ -12,8 +12,8 @@ android {
         applicationId = "com.gebetszeiten.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 65
-        versionName = "6.5"
+        versionCode = 66
+        versionName = "6.5.1"
         // Nummer des GitHub-Builds (für das In-App-Update)
         buildConfigField("int", "BUILD_RUN", System.getenv("GITHUB_RUN_NUMBER") ?: "0")
     }
@@ -69,4 +69,6 @@ dependencies {
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
     implementation("org.maplibre.gl:android-sdk:11.5.2")
+    // echte Unschärfe hinter Glasflächen (Leiste unten), wie bei iOS
+    implementation("dev.chrisbanes.haze:haze:1.1.1")
 }
