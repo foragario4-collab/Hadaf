@@ -180,18 +180,27 @@ fun BoxScope.MosqueBottomSheet(
     )
     val maxPx = if (selected != null) fullPx else listMaxPx
     val h = remember { Animatable(peekPx) }
+    // Position der Liste bleibt erhalten, auch während eine Moschee offen ist
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     // wantMid: das Blatt soll eingeklappt sein (Route + Zeiten). Erst wenn man selbst hochzieht, wird es „ganz“.
     // So zeigt eine Moschee aus der hochgezogenen Liste nie kurz oder dauerhaft die ausgeklappte Ansicht.
     var wantMid by remember { mutableStateOf(false) }
     val full = selected != null && !wantMid && h.value > (midPx + fullPx) / 2f
 
+    // Höhe der Liste, bevor eine Moschee geöffnet wurde – beim Schließen geht es genau dorthin zurück
+    var listH by remember { mutableFloatStateOf(-1f) }
+    var hadSel by remember { mutableStateOf(false) }
     // Moschee angetippt (auch aus der hochgezogenen Liste): immer zuerst eingeklappt
     LaunchedEffect(selected?.id) {
         if (selected != null) {
+            if (!hadSel) listH = h.value
+            hadSel = true
             wantMid = true
         } else {
             wantMid = false
-            if (h.value > listMaxPx) h.animateTo(listMaxPx, spring(dampingRatio = 0.85f))
+            val back = if (hadSel && listH > 0f) listH.coerceIn(peekPx, listMaxPx) else minOf(h.value, listMaxPx)
+            hadSel = false
+            if (kotlin.math.abs(h.value - back) > 1f) h.animateTo(back, spring(dampingRatio = 0.85f, stiffness = 380f))
         }
     }
     // Ziel folgt der gemessenen Höhe: ändert sie sich während der Bewegung, wird einfach neu angesteuert
@@ -282,6 +291,12 @@ fun BoxScope.MosqueBottomSheet(
     val evs = remember(now / 60_000L) { Times.around(now) }
     val sortMode = Prefs.sortMode
     val mode = Prefs.travelMode
+    // Sortierung oder Fahrt/Fuß gewechselt → Liste wieder ganz oben
+    var firstSort by remember { mutableStateOf(true) }
+    LaunchedEffect(sortMode, mode) {
+        if (firstSort) { firstSort = false; return@LaunchedEffect }
+        try { listState.scrollToItem(0) } catch (e: Exception) { }
+    }
     // Echte Routenzeiten (OpenStreetMap) für die nächsten Moscheen holen
     var routeSec by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
     LaunchedEffect(mosques.size, (lat * 500).toInt(), (lng * 500).toInt(), mode) {
@@ -456,6 +471,7 @@ fun BoxScope.MosqueBottomSheet(
             }
             LazyColumn(
                 Modifier.fillMaxWidth().weight(1f),
+                state = listState,
                 contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
