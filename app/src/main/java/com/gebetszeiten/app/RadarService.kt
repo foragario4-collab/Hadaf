@@ -80,6 +80,7 @@ class RadarService : Service(), LocationListener {
             stopSelf()
             return START_NOT_STICKY
         }
+        getSystemService(NotificationManager::class.java)?.cancel(ALERT_ID)
         startUpdates()
         handler.removeCallbacks(tick)
         handler.postDelayed(tick, 60_000L)
@@ -124,9 +125,9 @@ class RadarService : Service(), LocationListener {
     }
 
     private fun update(loc: Location) {
+        // Immer dieselbe Mitteilung aktualisieren (nächste Moschee wechselt einfach mit) – keine zusätzlichen Meldungen
         val near = Mosques.nearest(this, loc.latitude, loc.longitude)
         getSystemService(NotificationManager::class.java)?.notify(ID, build(near))
-        maybeAlert(near)
     }
 
     private fun nextPrayer(): Ev {
@@ -169,6 +170,10 @@ class RadarService : Service(), LocationListener {
             val (m, d) = near
             val travel = travelMin(d, Prefs.travelMode)
             title = "${NameFmt.name(m.name)} · ${Mosques.fmtDist(d)} · ${Fmt.duration(travel * 60_000L)}"
+            // im Umkreis und Gebet beginnt bald → Hinweis direkt in dieser einen Mitteilung
+            val np = nextPrayer()
+            val soonMin = (np.at - now) / 60_000L
+            if (d <= Prefs.radarRadius && soonMin in 0..30) title = t("n_away", NameFmt.name(m.name), Mosques.fmtDist(d))
             nameTxt = NameFmt.name(m.name)
             metaTxt = "${Mosques.fmtDist(d)} · ${Fmt.duration(travel * 60_000L)}"
             val arr = now + travel * 60_000L
@@ -223,8 +228,9 @@ class RadarService : Service(), LocationListener {
             big.append(period)
         }
 
-        val custom = Prefs.notifDesign && near != null && !gpsOff
-        // Zeit in der Statusleiste gibt es bei Android 16 nur ohne eigenes Design
+        // Ab Android 16 bleibt die Gebetszeit oben in der Statusleiste – das geht nur ohne eigenes Design,
+        // deshalb dort immer die Android-Darstellung mit Balken. Das Hadaf-Design nur auf älteren Geräten.
+        val custom = Prefs.notifDesign && near != null && !gpsOff && Build.VERSION.SDK_INT < 36
         val extras = Bundle().apply { putBoolean("android.requestPromotedOngoing", !custom) }
         val b = Notification.Builder(this, Notifs.CH_LIVE)
             .setSmallIcon(R.drawable.ic_live_dot)
@@ -298,32 +304,6 @@ class RadarService : Service(), LocationListener {
             Notifs.applyLiveStyle(b, pct, Notifs.chipText(next, next.at - now))
         }
         return b.build()
-    }
-
-    private fun maybeAlert(near: Pair<Mosque, Float>?) {
-        if (near == null) return
-        val (m, d) = near
-        if (d > Prefs.radarRadius) return
-        val now = System.currentTimeMillis()
-        val next = nextPrayer()
-        val mins = (next.at - now) / 60_000L
-        if (mins < 0 || mins > 30) return
-        val key = "${m.id}@${next.at}"
-        if (Prefs.radarAlertKey == key) return
-        Prefs.radarAlertKey = key
-        val iq = m.iqamah[next.kind.name]
-        val n = Notification.Builder(this, Notifs.CH_REMIND)
-            .setSmallIcon(R.drawable.ic_notif)
-            .setColor(0xFF0B6E5F.toInt())
-            .setContentTitle(t("n_away", m.name, Mosques.fmtDist(d)))
-            .setContentText(
-                t("n_in_min_at", next.title, mins, Fmt.time(next.at)) + (if (iq != null) " · " + t("n_iq", iq) else "")
-            )
-            .setContentIntent(Notifs.openApp(this))
-            .setAutoCancel(true)
-            .setVisibility(Notification.VISIBILITY_PUBLIC)
-            .build()
-        getSystemService(NotificationManager::class.java)?.notify(ALERT_ID, n)
     }
 
     @Deprecated("Für alte Android-Versionen")

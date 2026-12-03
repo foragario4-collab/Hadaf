@@ -378,10 +378,13 @@ fun SettingsScreen(v: Int, onBack: () -> Unit = {}) {
                                     Prefs.radarRadius = rr[i]
                                 }
                             }
-                            ToggleRow(t("notif_design"), Prefs.notifDesign, sub = t("notif_design_sub")) {
-                                Prefs.notifDesign = it
-                                changed()
-                                if (Prefs.radar) RadarService.start(ctx)
+                            // Ab Android 16 immer Standard-Mitteilung, damit die Zeit in der Statusleiste bleibt
+                            if (android.os.Build.VERSION.SDK_INT < 36) {
+                                ToggleRow(t("notif_design"), Prefs.notifDesign, sub = t("notif_design_sub")) {
+                                    Prefs.notifDesign = it
+                                    changed()
+                                    if (Prefs.radar) RadarService.start(ctx)
+                                }
                             }
                         }
                     }
