@@ -1,0 +1,61 @@
+name: Screenshots
+
+on:
+  workflow_run:
+    workflows: ["APK bauen"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  shots:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: APK holen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_run" ]; then
+            gh run download ${{ github.event.workflow_run.id }} -n Gebetszeiten-APK -D apk -R ${{ github.repository }}
+          else
+            gh release download -R ${{ github.repository }} -p Gebetszeiten.apk -D apk
+          fi
+          ls -la apk
+
+      - name: KVM freischalten
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Virtuelles Handy + Screenshots
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: default
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash .github/screens.sh
+
+      - name: Screenshots im Zweig "screens" ablegen
+        if: always()
+        run: |
+          [ -d shots ] || exit 0
+          cd shots
+          git init -q
+          git checkout -q -b screens
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          echo "Build: ${{ github.event.workflow_run.head_sha || github.sha }}" > README.md
+          git add -A
+          git commit -qm "Screenshots"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" screens
