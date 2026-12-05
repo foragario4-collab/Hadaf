@@ -106,4 +106,7 @@ adb shell am start -n $PKG/.MainActivity --ei openTab 2; sleep 25
 adb shell am start -n $PKG/.WidgetPreviewActivity --es kinds "8,9,5,4"; shot "widgets-1" 8
 adb shell am start -n $PKG/.WidgetPreviewActivity --es kinds "1,2,3,7"; shot "widgets-2" 8
 adb shell am start -n $PKG/.WidgetPreviewActivity --es kinds "8,9,3" --ez stack true; shot "widgets-3" 8
+adb shell appwidget grantbind --package $PKG --user 0 || true
+adb shell am start -n $PKG/.WidgetPreviewActivity --ez host true; shot "widgets-host" 15
+adb shell input tap 1000 330; shot "widgets-host2" 3
 ls -la shots

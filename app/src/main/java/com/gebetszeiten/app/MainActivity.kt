@@ -79,6 +79,7 @@ class MainActivity : ComponentActivity() {
         NavRequest.settings = intent?.getBooleanExtra("openSettings", false) ?: false
         Updater.autoCheck(this)
         Updater.scheduleAuto(this)
+        Updater.cleanup(this)
         SkyQuality.init()
         SkyShader.warmUp()
         Notifs.channels(this)

@@ -18,6 +18,7 @@ class WidgetPreviewActivity : Activity() {
         Prefs.init(this)
         val kinds = (intent.getStringExtra("kinds") ?: "8,9,5,4,1,2,3,7,6").split(",").mapNotNull { it.trim().toIntOrNull() }
         val stack = intent.getBooleanExtra("stack", false)
+        if (intent.getBooleanExtra("host", false)) { hostTest(); return }
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24, 140, 24, 40) }
         val d = resources.displayMetrics.density
         Thread {
@@ -39,5 +40,49 @@ class WidgetPreviewActivity : Activity() {
         sv.setBackgroundColor(Color.rgb(90, 120, 175))
         sv.addView(col)
         setContentView(sv)
+    }
+
+    private var host: android.appwidget.AppWidgetHost? = null
+
+    /** Echte Widgets wie auf dem Startbildschirm einbetten (zeigt auch „Widget kann nicht geladen werden“). */
+    private fun hostTest() {
+        val d = resources.displayMetrics.density
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24, 140, 24, 40) }
+        val sv = ScrollView(this)
+        sv.setBackgroundColor(Color.rgb(90, 120, 175))
+        sv.addView(col)
+        setContentView(sv)
+        val h = android.appwidget.AppWidgetHost(this, 4711)
+        host = h
+        h.startListening()
+        val mgr = android.appwidget.AppWidgetManager.getInstance(this)
+        val want = listOf("StackBigWidget", "StackSlimWidget", "NearSlimWidget", "NearWidget")
+        val infos = mgr.installedProviders.filter { it.provider.packageName == packageName }
+            .sortedBy { want.indexOf(it.provider.shortClassName.removePrefix(".")).let { i -> if (i < 0) 99 else i } }
+            .filter { it.provider.shortClassName.removePrefix(".") in want }
+        for (info in infos) {
+            val id = h.allocateAppWidgetId()
+            if (!mgr.bindAppWidgetIdIfAllowed(id, info.provider)) continue
+            val slim = info.provider.shortClassName.contains("Slim")
+            val wDp = 360; val hDp = if (slim) 80 else 190
+            val o = android.os.Bundle()
+            o.putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, wDp)
+            o.putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, wDp)
+            o.putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, hDp)
+            o.putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, hDp)
+            mgr.updateAppWidgetOptions(id, o)
+            val v = h.createView(this, id, info)
+            val lp = LinearLayout.LayoutParams((wDp * d).toInt(), (hDp * d).toInt())
+            lp.bottomMargin = (14 * d).toInt()
+            col.addView(v, lp)
+            sendBroadcast(android.content.Intent(android.appwidget.AppWidgetManager.ACTION_APPWIDGET_UPDATE)
+                .setComponent(info.provider)
+                .putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_IDS, intArrayOf(id)))
+        }
+    }
+
+    override fun onDestroy() {
+        try { host?.deleteHost() } catch (e: Exception) { }
+        super.onDestroy()
     }
 }

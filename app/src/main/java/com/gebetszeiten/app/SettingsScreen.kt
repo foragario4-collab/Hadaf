@@ -128,7 +128,6 @@ fun SettingsScreen(v: Int, onBack: () -> Unit = {}) {
     var updRel by remember { mutableStateOf(Updater.latest) }
     var updMsg by remember { mutableStateOf<String?>(null) }
     var updBusy by remember { mutableStateOf(false) }
-    var updPct by remember { mutableStateOf(-1) }
     var player by remember { mutableStateOf<android.media.MediaPlayer?>(null) }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { player?.release() } }
 
@@ -430,8 +429,11 @@ fun SettingsScreen(v: Int, onBack: () -> Unit = {}) {
                                 )
                             }
                             val newer = Updater.isNewer(updRel)
+                            val loading = Updater.loadPct.intValue
+                            val ready = newer && (Updater.readyBuild.intValue == updRel?.build || Updater.isReady(ctx, updRel))
                             val status: String? = when {
-                                updPct >= 0 -> t("update_loading", updPct)
+                                loading >= 0 -> t("update_loading", loading)
+                                ready -> t("update_ready")
                                 updBusy -> t("update_checking")
                                 updMsg != null -> updMsg
                                 newer -> t("update_available", updRel?.build ?: 0)
@@ -449,11 +451,8 @@ fun SettingsScreen(v: Int, onBack: () -> Unit = {}) {
                                         Updater.openInstallPermission(ctx)
                                         return@ButtonRow
                                     }
-                                    updBusy = true
-                                    updPct = 0
-                                    Updater.install(ctx, rel, { updPct = it }) { err ->
-                                        updBusy = false
-                                        updPct = -1
+                                    if (Updater.loadPct.intValue >= 0) return@ButtonRow
+                                    Updater.install(ctx, rel, { }) { err ->
                                         updMsg = err
                                     }
                                 } else {

@@ -192,21 +192,47 @@ object Updater {
         }
     }
 
-    /** APK laden (mit Fortschritt in Prozent) und an den Installer übergeben. */
+    /** Ladefortschritt in Prozent (-1 = es wird gerade nichts geladen). Überdauert das Verlassen der Seite. */
+    val loadPct = androidx.compose.runtime.mutableIntStateOf(-1)
+    /** Version, deren APK fertig geladen bereitliegt (0 = keine). */
+    val readyBuild = androidx.compose.runtime.mutableIntStateOf(0)
+
+    private fun apkFile(ctx: Context, build: Int) = java.io.File(ctx.applicationContext.cacheDir, "update-$build.apk")
+
+    /** Liegt die APK dieser Version schon fertig geladen bereit? */
+    fun isReady(ctx: Context, rel: Release?): Boolean {
+        if (rel == null) return false
+        val f = apkFile(ctx, rel.build)
+        val ok = f.exists() && f.length() > 0 && (rel.size <= 0 || f.length() == rel.size)
+        if (ok && readyBuild.intValue != rel.build) main.post { readyBuild.intValue = rel.build }
+        return ok
+    }
+
+    /** Alte Update-Dateien löschen (Version ist schon installiert). */
+    fun cleanup(ctx: Context) {
+        try {
+            ctx.applicationContext.cacheDir.listFiles()?.forEach { f ->
+                val b = Regex("update-(\\d+)\\.apk(\\.part)?").matchEntire(f.name)?.groupValues?.get(1)?.toIntOrNull()
+                if (b != null && b <= currentBuild) f.delete()
+            }
+        } catch (e: Exception) {
+        }
+    }
+
+    /**
+     * APK laden (mit Fortschritt in Prozent) und an den Installer übergeben. Die geladene Datei bleibt liegen:
+     * Wird die Installation abgebrochen oder die App verlassen, muss beim nächsten Mal nicht neu geladen werden.
+     */
     fun install(ctx: Context, rel: Release, progress: (Int) -> Unit, done: (String?) -> Unit) {
         val app = ctx.applicationContext
+        if (loadPct.intValue in 0..99) { done(null); return }   // lädt schon
         Thread {
             var err: String? = null
             try {
-                val pi = app.packageManager.packageInstaller
-                val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
-                params.setAppPackageName(app.packageName)
-                // Ohne Rückfrage installieren, sobald die App selbst ihr Installer ist (ab dem ersten Update aus der App)
-                if (Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
-                if (Build.VERSION.SDK_INT >= 34) params.setRequestUpdateOwnership(true)
-                val sid = pi.createSession(params)
-                val session = pi.openSession(sid)
-                try {
+                val f = apkFile(app, rel.build)
+                if (!isReady(app, rel)) {
+                    main.post { loadPct.intValue = 0; progress(0) }
+                    val part = java.io.File(f.path + ".part")
                     val conn = URL(rel.url).openConnection() as HttpURLConnection
                     conn.connectTimeout = 15_000
                     conn.readTimeout = 30_000
@@ -214,7 +240,7 @@ object Updater {
                     conn.setRequestProperty("User-Agent", "Hadaf-Gebetszeiten")
                     val total = if (rel.size > 0) rel.size else conn.contentLengthLong
                     conn.inputStream.use { input ->
-                        session.openWrite("hadaf.apk", 0, if (total > 0) total else -1).use { out ->
+                        part.outputStream().use { out ->
                             val buf = ByteArray(64 * 1024)
                             var read = 0L
                             var lastPct = -1
@@ -227,14 +253,35 @@ object Updater {
                                     val pct = (read * 100 / total).toInt().coerceIn(0, 100)
                                     if (pct != lastPct) {
                                         lastPct = pct
-                                        main.post { progress(pct) }
+                                        main.post { loadPct.intValue = pct; progress(pct) }
                                     }
                                 }
                             }
-                            session.fsync(out)
                         }
                     }
                     conn.disconnect()
+                    if (total > 0 && part.length() != total) throw java.io.IOException("unvollständig")
+                    f.delete()
+                    if (!part.renameTo(f)) throw java.io.IOException("umbenennen")
+                }
+                main.post { loadPct.intValue = -1; readyBuild.intValue = rel.build; progress(100) }
+                // fertig geladene Datei an den Android-Installer übergeben
+                val pi = app.packageManager.packageInstaller
+                val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+                params.setAppPackageName(app.packageName)
+                // Ohne Rückfrage installieren, sobald die App selbst ihr Installer ist (ab dem ersten Update aus der App)
+                if (Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+                if (Build.VERSION.SDK_INT >= 34) params.setRequestUpdateOwnership(true)
+                params.setSize(f.length())
+                val sid = pi.createSession(params)
+                val session = pi.openSession(sid)
+                try {
+                    f.inputStream().use { input ->
+                        session.openWrite("hadaf.apk", 0, f.length()).use { out ->
+                            input.copyTo(out, 64 * 1024)
+                            session.fsync(out)
+                        }
+                    }
                     val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
                     val status = PendingIntent.getBroadcast(
                         app, sid, Intent(app, UpdateReceiver::class.java).setAction(ACTION_INSTALLED), flags
@@ -245,6 +292,7 @@ object Updater {
                 }
             } catch (e: Exception) {
                 err = t("update_error")
+                main.post { loadPct.intValue = -1 }
             }
             main.post { done(err) }
         }.start()
