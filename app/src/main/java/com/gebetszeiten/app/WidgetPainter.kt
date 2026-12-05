@@ -151,7 +151,7 @@ internal object WidgetPainter {
         val u = pen.u
         glass(pen.c, r, 13f * u, frosted, u, if (running) GLASS_RUN else GLASS, if (running) BORDER_RUN else BORDER, if (running) 1.5f else 1f)
         val pn = pen.paint(11f, 600, WHITE)
-        pen.fit(name, pn, r.width() - 2f * u, 8f)
+        pen.fit(name, pn, r.width() - 10f * u, 7f)
         val pt = pen.paint(15f, 700, WHITE, tnum = true)
         pen.fit(time, pt, r.width() - 4f * u, 11f)
         val pr = pen.paint(10f, 600, if (running) RED else GREEN, tnum = true)
