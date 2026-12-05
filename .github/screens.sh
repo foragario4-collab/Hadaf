@@ -23,20 +23,22 @@ tap_text() {
   for i in 1 2 3 4 5; do
     adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
     adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
-    XY=$(python3 - "$1" <<'PY'
+    XY=$(python3 - "$1" $2 <<'PY'
 import re, sys
 want = [w.lower() for w in sys.argv[1].split("|")]
 xml = open("/tmp/ui.xml", encoding="utf-8", errors="ignore").read()
+hits = []
 for m in re.finditer(r'<node [^>]*>', xml):
     n = m.group(0)
     t = (re.search(r' text="([^"]*)"', n) or [None, ""])[1] + " " + (re.search(r'content-desc="([^"]*)"', n) or [None, ""])[1]
     t = t.replace("&#8217;", "’").lower()
     if any(w in t for w in want):
+        hits.append(n)
+for n in (hits[-1:] if sys.argv[2:] == ["last"] else hits[:1]):
         b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
         if b:
             x1, y1, x2, y2 = map(int, b.groups())
             print((x1 + x2) // 2, (y1 + y2) // 2)
-            break
 PY
 )
     if [ -n "$XY" ]; then adb shell input tap $XY; return 0; fi
@@ -56,9 +58,12 @@ tap_text "Bei Nutzung|Während der|While using|Nur dieses Mal"; shot "start-2b-s
 tap_text "Weiter"; shot "start-3-berechnung" 3
 tap_text "Weiter"; shot "start-4-mitteilungen" 3
 tap_text "Erlauben"; sleep 3
-tap_text "Zulassen|Allow"; shot "start-4b-erlaubt" 3
-tap_text "Weiter|Erlauben"; shot "start-5-fertig" 3
-tap_text "App öffnen|Öffnen"; shot "start-6-erster-blick" 10
+tap_text "Zulassen|Allow"; shot "start-5-radar" 4
+tap_text "Später"; shot "start-6-erlaubnisse" 4
+tap_text "Erlauben" last; shot "start-6b-hinweis" 3
+tap_text "Abbrechen"; sleep 1
+tap_text "Weiter"; shot "start-7-fertig" 3
+tap_text "App öffnen"; shot "start-8-erster-blick" 10
 adb shell am force-stop $PKG
 for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS; do adb shell pm grant $PKG android.permission.$p || true; done
 cat > /tmp/p.xml <<'XML'
