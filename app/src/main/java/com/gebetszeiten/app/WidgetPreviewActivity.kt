@@ -16,12 +16,12 @@ class WidgetPreviewActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Prefs.init(this)
-        val kinds = (intent.getStringExtra("kinds") ?: "8,5,4,1,2,3,7,6").split(",").mapNotNull { it.trim().toIntOrNull() }
+        val kinds = (intent.getStringExtra("kinds") ?: "8,9,5,4,1,2,3,7,6").split(",").mapNotNull { it.trim().toIntOrNull() }
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24, 140, 24, 40) }
         val d = resources.displayMetrics.density
         Thread {
             val bmps = kinds.map { k ->
-                val (w, h) = when (k) { 1, 2 -> 170 to 170; 3, 7 -> 360 to 80; 6 -> 360 to 380; 8 -> 360 to 190; else -> 360 to 170 }
+                val (w, h) = when (k) { 1, 2 -> 170 to 170; 3, 7, 9 -> 360 to 80; 6 -> 360 to 380; 8 -> 360 to 190; else -> 360 to 170 }
                 Triple(k, w, Widgets.render(this, k, w, h)) to h
             }
             runOnUiThread {

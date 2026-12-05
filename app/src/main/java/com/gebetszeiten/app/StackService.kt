@@ -1,0 +1,61 @@
+package com.gebetszeiten.app
+
+import android.appwidget.AppWidgetManager
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.RectF
+import android.widget.RemoteViews
+import android.widget.RemoteViewsService
+
+/** Liefert die Karten für den Widget-Stapel: jede Karte ist ein fertig gezeichnetes Widget. */
+class StackService : RemoteViewsService() {
+    override fun onGetViewFactory(intent: Intent): RemoteViewsFactory = Factory(
+        applicationContext,
+        intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 0),
+        intent.getBooleanExtra("slim", false)
+    )
+
+    private class Card(val kind: Int, val bmp: Bitmap, val fav: WidgetPainter.Fav?, val hit: RectF?)
+
+    private class Factory(val ctx: Context, val id: Int, val slim: Boolean) : RemoteViewsFactory {
+        @Volatile private var cards: List<Card> = emptyList()
+
+        override fun onCreate() {}
+        override fun onDestroy() { cards = emptyList() }
+
+        override fun onDataSetChanged() {
+            Prefs.init(ctx)
+            val mgr = AppWidgetManager.getInstance(ctx)
+            val (wDp, hDp) = Widgets.sizeDp(mgr, id, if (slim) 11 else 10)
+            val now = System.currentTimeMillis()
+            cards = Prefs.stackKinds(slim).mapNotNull { k ->
+                try {
+                    val (b, f, h) = Widgets.paint(ctx, k, wDp, hDp, null, now)
+                    Card(k, b, f, h)
+                } catch (e: Throwable) { null }
+            }
+        }
+
+        override fun getCount() = cards.size
+
+        override fun getViewAt(position: Int): RemoteViews {
+            val c = cards.getOrNull(position) ?: return RemoteViews(ctx.packageName, R.layout.widget_stack_item)
+            val v = RemoteViews(ctx.packageName, R.layout.widget_stack_item)
+            v.setImageViewBitmap(R.id.item_img, c.bmp)
+            v.setContentDescription(R.id.item_img, Widgets.describe(c.kind, System.currentTimeMillis()))
+            v.setOnClickFillInIntent(R.id.item_root, Intent())
+            Widgets.placeHit(v, R.id.item_hit, c.hit)
+            if (c.hit != null && c.fav != null) {
+                v.setOnClickFillInIntent(R.id.item_hit, Intent()
+                    .putExtra("lat", c.fav.lat ?: 0.0).putExtra("lng", c.fav.lng ?: 0.0).putExtra("name", c.fav.name))
+            }
+            return v
+        }
+
+        override fun getLoadingView(): RemoteViews? = null
+        override fun getViewTypeCount() = 1
+        override fun getItemId(position: Int) = (cards.getOrNull(position)?.kind ?: position).toLong()
+        override fun hasStableIds() = true
+    }
+}

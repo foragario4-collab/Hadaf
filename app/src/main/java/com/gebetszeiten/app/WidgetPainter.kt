@@ -10,6 +10,7 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.text.Layout
 import android.text.StaticLayout
+import android.text.TextUtils
 import android.text.TextPaint
 import kotlin.math.ceil
 import kotlin.math.max
@@ -202,8 +203,26 @@ internal object WidgetPainter {
         /** bei „verpasst“: „Asr · Adhan in 1:52“ */
         val after: String? = null,
         /** nur „Nächste Moschee“: Entfernung und Fahrzeit („650 m · 3 Min mit dem Auto“) */
-        val distLine: String? = null
+        val distLine: String? = null,
+        /** Gebetsname kurz („Isha“) für das schmale Widget */
+        val prayer: String = "",
+        /** Ziel für „Route starten“ */
+        val lat: Double? = null,
+        val lng: Double? = null
     )
+
+    /** Tippfläche „Route starten“ im zuletzt gezeichneten Widget (Pixel), sonst null. */
+    @Volatile var hit: RectF? = null
+
+    /** Navigationspfeil (24er-Raster M3 11 L21 3 L13 21 L11 13 Z) in ein Quadrat der Größe size. */
+    private fun arrow(c: Canvas, x: Float, y: Float, size: Float, color: Int) {
+        val k = size / 24f
+        val p = Path().apply {
+            moveTo(x + 3f * k, y + 11f * k); lineTo(x + 21f * k, y + 3f * k)
+            lineTo(x + 13f * k, y + 21f * k); lineTo(x + 11f * k, y + 13f * k); close()
+        }
+        c.drawPath(p, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color })
+    }
 
     // ---------- Widgets ----------
 
@@ -214,7 +233,7 @@ internal object WidgetPainter {
     fun draw(ctx: Context, kind: Int, base: Base, s: Float, now: Long, fav: Fav?): Bitmap {
         val w = base.sky.width
         val h = base.sky.height
-        val (dw, dh) = when (kind) { 1, 2 -> 170f to 170f; 3, 7 -> 360f to 80f; 6 -> 360f to 380f; 8 -> 360f to 190f; else -> 360f to 170f }
+        val (dw, dh) = when (kind) { 1, 2 -> 170f to 170f; 3, 7, 9 -> 360f to 80f; 6 -> 360f to 380f; 8 -> 360f to 190f; else -> 360f to 170f }
         val k = min(w / (dw * s), h / (dh * s)).coerceIn(0.78f, 1.12f)
         val u = s * k
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
@@ -223,6 +242,7 @@ internal object WidgetPainter {
         c.drawBitmap(base.sky, 0f, 0f, null)
         val pen = Pen(ctx, c, u)
         val chn = chain(now)
+        hit = null
         when (kind) {
             1 -> w1(pen, w, h, chn, now)
             2 -> w2(pen, w, h, chn, now, base.frosted)
@@ -232,6 +252,7 @@ internal object WidgetPainter {
             6 -> w6(pen, w, h, chn, now, base.frosted)
             7 -> w7(pen, w, h, chn, now, base.frosted)
             8 -> w8(pen, w, h, fav, now, base.frosted)
+            9 -> w9(pen, w, h, fav, now)
         }
         return out
     }
@@ -441,6 +462,79 @@ internal object WidgetPainter {
         favBody(pen, w, y, fav, now, frosted)
     }
 
+    /** W9 · Nächste Moschee schmal (4×1): links Name, Entfernung, Iqamah; rechts der Route-Knopf. */
+    private fun w9(pen: Pen, w: Int, h: Int, fav: Fav?, now: Long) {
+        val u = pen.u
+        val pad = 10f * u
+        if (fav == null) {
+            val tp = pen.paint(12f, 500, WHITE)
+            val lw = (w - 36f * u).toInt().coerceAtLeast(1)
+            val text = t("w_near_hint")
+            val sl = StaticLayout.Builder.obtain(text, 0, text.length, tp, lw).setAlignment(Layout.Alignment.ALIGN_CENTER).setMaxLines(3).build()
+            pen.c.save()
+            pen.c.translate(18f * u, (h - sl.height) / 2f)
+            sl.draw(pen.c)
+            pen.c.restore()
+            return
+        }
+        // Route-Knopf rechts
+        val missed = fav.phase == 2
+        val leave = (fav.iq ?: fav.adhanMs)?.let { it - fav.travel * 60_000L }
+        val late = missed || (leave != null && leave < now)
+        val tc = if (late) 0xFFFFD5D0.toInt() else 0xFFC8FFD5.toInt()
+        val bw = 74f * u
+        val bh = min(58f * u, h - 2f * pad)
+        val r = RectF(w - pad - bw, (h - bh) / 2f, w - pad, (h + bh) / 2f)
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+        fill.color = if (late) 0x80962828.toInt() else 0x801E783C.toInt()
+        pen.c.drawRoundRect(r, 16f * u, 16f * u, fill)
+        fill.style = Paint.Style.STROKE; fill.strokeWidth = u
+        fill.color = if (late) 0x66FFAAA0 else 0x668EF0A8
+        pen.c.drawRoundRect(RectF(r.left + u / 2, r.top + u / 2, r.right - u / 2, r.bottom - u / 2), 16f * u, 16f * u, fill)
+        val a = 14f * u
+        val ps = pen.paint(10f, 600, tc)
+        val pt = pen.paint(15f, 700, tc, tnum = true)
+        val l1 = if (leave != null && !missed) t("w_los_bis") else t("w_route")
+        pen.fit(l1, ps, bw - 10f * u, 8f)
+        val tt = if (leave != null && !missed) Fmt.time(leave) else ""
+        val tot = a + 2f * u + pen.lineH(ps) + (if (tt.isEmpty()) 0f else pen.lineH(pt))
+        var yy = r.centerY() - tot / 2f
+        arrow(pen.c, r.centerX() - a / 2f, yy, a, tc); yy += a + 2f * u
+        pen.text(l1, r.centerX(), yy, ps, 1); yy += pen.lineH(ps)
+        if (tt.isNotEmpty()) pen.text(tt, r.centerX(), yy, pt, 1)
+        if (fav.lat != null && fav.lng != null) hit = RectF(r)
+        // links: Name, Entfernung, Iqamah
+        val x = 14f * u
+        val maxW = r.left - 10f * u - x
+        val pn = pen.paint(14.5f, 700, WHITE)
+        val ia = 11f * u; val ig = 5f * u
+        pen.fit(fav.name, pn, maxW - ia - ig, 10f)
+        val name = TextUtils.ellipsize(fav.name, pn, maxW - ia - ig, TextUtils.TruncateAt.END).toString()
+        val pd = pen.paint(11f, 500, 0xCCFFFFFF.toInt())
+        val dl = fav.distLine ?: ""
+        pen.fit(dl, pd, maxW, 8f)
+        // Zeile 3 in Teilen: weiß, grün (Uhrzeit), weiß
+        val pq = pen.paint(12f, 600, WHITE, tnum = true)
+        val pg = pen.paint(12f, 700, GREEN, tnum = true)
+        val q: List<Pair<String, TextPaint>> = when {
+            missed -> listOf((t("w_missed").replaceFirstChar { it.titlecase() } + (fav.after?.let { " · $it" } ?: "")) to pen.paint(12f, 600, 0xFFFFD5D0.toInt()))
+            fav.iq != null -> listOf("${fav.prayer} · ${t("iqamah")} " to pq, Fmt.time(fav.iq) to pg,
+                " · " + (if (fav.iq > now) t("w_in2", cd(fav.iq - now)) else t("w_begun")) to pq)
+            fav.adhanMs != null -> listOf("${fav.prayer} · ${t("adhan")} " to pq, fav.adhan to pg,
+                " · " + (if (fav.adhanMs > now) t("w_in2", cd(fav.adhanMs - now)) else t("w_begun")) to pq)
+            else -> listOf(t("no_times") to pq)
+        }
+        fun qw() = q.sumOf { pen.width(it.first, it.second).toDouble() }.toFloat()
+        while (qw() > maxW && q[0].second.textSize > 8.5f * u) q.map { it.second }.distinct().forEach { it.textSize = it.textSize - 0.5f * u }
+        val h1 = pen.lineH(pn); val h2 = pen.lineH(pd); val h3 = q.maxOf { pen.lineH(it.second) }
+        var y = (h - (h1 + u + h2 + 3f * u + h3)) / 2f
+        arrow(pen.c, x, y + (h1 - ia) / 2f, ia, WHITE)
+        pen.text(name, x + ia + ig, y, pn, shadows = SH_IN); y += h1 + u
+        pen.text(dl, x, y, pd, shadows = SH_IN); y += h2 + 3f * u
+        var xx = x
+        for ((s, p) in q) { pen.text(s, xx, y, p, shadows = SH_IN); xx += pen.width(s, p) }
+    }
+
     /** Adhan- und Iqamah-Kachel + Leiste „Losfahren bis …“ (für „Meine Moschee“ und „Nächste Moschee“). */
     private fun favBody(pen: Pen, w: Int, y0: Float, fav: Fav, now: Long, frosted: Bitmap) {
         val u = pen.u
@@ -487,9 +581,21 @@ internal object WidgetPainter {
             leave != null -> listOf(t("leave_by", Fmt.time(leave)), "·", Fmt.duration(fav.travel * 60_000L))
             else -> listOf(t("no_times"))
         }
+        // Routen-Knopf rechts im Balken (Tippen startet die Route)
+        val route = fav.lat != null && fav.lng != null
+        val ic = 24f * u
+        if (route) {
+            val tc = if (late) 0xFFFFD5D0.toInt() else 0xFFC8FFD5.toInt()
+            val icx = bar.right - 5f * u - ic / 2f
+            pen.c.drawCircle(icx, bar.centerY(), ic / 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = (tc and 0x00FFFFFF) or 0x38000000 })
+            val a = 13f * u
+            arrow(pen.c, icx - a / 2f, bar.centerY() - a / 2f, a, tc)
+            hit = RectF(bar)
+        }
+        val reserve = if (route) 2f * (ic + 5f * u) else 0f
         val g = 10f * u
         var tot = parts.sumOf { pen.width(it, pb).toDouble() }.toFloat() + g * (parts.size - 1)
-        while (tot > bar.width() - 20f * u && pb.textSize > 9f * u) {
+        while (tot > bar.width() - 20f * u - reserve && pb.textSize > 9f * u) {
             pb.textSize = pb.textSize - 0.5f * u
             tot = parts.sumOf { pen.width(it, pb).toDouble() }.toFloat() + g * (parts.size - 1)
         }

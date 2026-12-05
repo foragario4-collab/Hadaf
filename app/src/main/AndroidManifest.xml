@@ -18,6 +18,30 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="geo" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="google.navigation" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.NAVIGATE" />
+            <data android:scheme="geo" />
+        </intent>
+        <package android:name="com.google.android.apps.maps" />
+        <package android:name="com.waze" />
+        <package android:name="com.generalmagic.magicearth" />
+        <package android:name="net.osmand" />
+        <package android:name="net.osmand.plus" />
+        <package android:name="app.organicmaps" />
+        <package android:name="app.organicmaps.web" />
+        <package android:name="app.comaps" />
+        <package android:name="app.comaps.fdroid" />
+    </queries>
+
     <application
         android:allowBackup="false"
         android:fullBackupContent="false"
@@ -118,6 +142,34 @@
         </receiver>
 
         <activity android:name=".WidgetPreviewActivity" android:exported="false" />
+
+        <receiver android:name=".NearSlimWidget" android:exported="true" android:label="Nächste Moschee (schmal)">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_w9_info" />
+        </receiver>
+
+        <receiver android:name=".StackBigWidget" android:exported="true" android:label="Hadaf-Stapel">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_stack_info" />
+        </receiver>
+
+        <receiver android:name=".StackSlimWidget" android:exported="true" android:label="Hadaf-Stapel (schmal)">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_stack_slim_info" />
+        </receiver>
+
+        <service android:name=".StackService" android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
+
+        <activity android:name=".RouteActivity" android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:excludeFromRecents="true" android:noHistory="true" android:taskAffinity="" />
 
         <receiver android:name=".NearWidget" android:exported="true" android:label="Nächste Moschee">
             <intent-filter>

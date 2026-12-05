@@ -368,6 +368,16 @@ fun SettingsScreen(v: Int, onBack: () -> Unit = {}) {
                             ToggleRow(Kind.MIDNIGHT.label, Prefs.wMidnight) { Prefs.wMidnight = it; Widgets.updateAll(ctx) }
                             ToggleRow(Kind.LAST_THIRD.label, Prefs.wThird) { Prefs.wThird = it; Widgets.updateAll(ctx) }
                         }
+                        // Inhalt der Widget-Stapel
+                        for (slim in listOf(false, true)) {
+                            Section(t(if (slim) "st_stack_slim" else "st_stack"), footer = if (slim) null else t("stack_footer")) {
+                                (if (slim) Widgets.STACK_SLIM else Widgets.STACK_BIG).forEachIndexed { i, k ->
+                                    ToggleRow(t("wn_$k"), k in Prefs.stackKinds(slim), first = i == 0) {
+                                        Prefs.setStackKind(slim, k, it); Widgets.updateAll(ctx)
+                                    }
+                                }
+                            }
+                        }
                     }
                     "radar" -> {
                         // ---------- Moschee-Radar ----------

@@ -53,6 +53,23 @@ class MosqueWidget : SkyWidget(5)  // W5 Meine Moschee
 class DayWidget : SkyWidget(6)     // W6 Ganzer Tag
 class BandWidget : SkyWidget(7)    // W7 Gebets-Band
 class NearWidget : SkyWidget(8)    // W8 Nächste Moschee
+class NearSlimWidget : SkyWidget(9) // W9 Nächste Moschee schmal (4×1)
+
+/** Widget-Stapel (groß 10, schmal 11): mehrere Widgets auf einem Platz, durchwischen. */
+open class StackWidget(private val slim: Boolean) : AppWidgetProvider() {
+    override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
+        Prefs.init(ctx)
+        ids.forEach { Widgets.pushStack(ctx, mgr, it, slim) }
+        Widgets.scheduleTick(ctx)
+        Scheduler.schedule(ctx)
+    }
+
+    override fun onAppWidgetOptionsChanged(ctx: Context, mgr: AppWidgetManager, id: Int, opts: Bundle) {
+        mgr.notifyAppWidgetViewDataChanged(intArrayOf(id), R.id.stack)
+    }
+}
+class StackBigWidget : StackWidget(false)
+class StackSlimWidget : StackWidget(true)
 
 /** Minutentakt: Countdowns springen jede Minute weiter (weckt das Handy nicht auf). */
 class WidgetTick : BroadcastReceiver() {
@@ -69,8 +86,12 @@ object Widgets {
     private val classes = mapOf(
         1 to SmallWidget::class.java, 2 to RingWidget::class.java, 3 to BarWidget::class.java,
         4 to MediumWidget::class.java, 5 to MosqueWidget::class.java, 6 to DayWidget::class.java,
-        7 to BandWidget::class.java, 8 to NearWidget::class.java
+        7 to BandWidget::class.java, 8 to NearWidget::class.java, 9 to NearSlimWidget::class.java
     )
+
+    /** Was in den Stapeln liegen darf (in dieser Reihenfolge). */
+    val STACK_BIG = listOf(8, 5, 4, 1, 2)
+    val STACK_SLIM = listOf(9, 3, 7)
 
     /** Nur „Nächste Moschee“ neu zeichnen (vom Radar bei jedem neuen Standort). */
     fun updateNear(ctx: Context) {
@@ -78,6 +99,8 @@ object Widgets {
         run {
             val m = AppWidgetManager.getInstance(app)
             m.getAppWidgetIds(ComponentName(app, NearWidget::class.java)).forEach { push(app, m, it, 8) }
+            m.getAppWidgetIds(ComponentName(app, NearSlimWidget::class.java)).forEach { push(app, m, it, 9) }
+            stackIds(app, m).takeIf { it.isNotEmpty() }?.let { m.notifyAppWidgetViewDataChanged(it, R.id.stack) }
         }
     }
     private val exec = Executors.newSingleThreadExecutor()
@@ -106,6 +129,11 @@ object Widgets {
                 any = true
                 push(ctx, m, it, kind)
             }
+        }
+        val st = stackIds(ctx, m)
+        if (st.isNotEmpty()) {
+            any = true
+            m.notifyAppWidgetViewDataChanged(st, R.id.stack)
         }
         if (any) {
             scheduleTick(ctx)
@@ -146,9 +174,76 @@ object Widgets {
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
 
+    fun stackIds(ctx: Context, m: AppWidgetManager): IntArray =
+        m.getAppWidgetIds(ComponentName(ctx, StackBigWidget::class.java)) + m.getAppWidgetIds(ComponentName(ctx, StackSlimWidget::class.java))
+
+    /** Stapel einrichten: die Karten liefert StackService. */
+    fun pushStack(ctx: Context, mgr: AppWidgetManager, id: Int, slim: Boolean) {
+        try {
+            val v = RemoteViews(ctx.packageName, R.layout.widget_stack)
+            val svc = Intent(ctx, StackService::class.java)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+                .putExtra("slim", slim)
+            svc.data = android.net.Uri.parse(svc.toUri(Intent.URI_INTENT_SCHEME))
+            @Suppress("DEPRECATION")
+            v.setRemoteAdapter(R.id.stack, svc)
+            v.setEmptyView(R.id.stack, R.id.empty)
+            val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
+            v.setPendingIntentTemplate(R.id.stack, PendingIntent.getActivity(ctx, 5000 + id, Intent(ctx, RouteActivity::class.java), flags))
+            mgr.updateAppWidget(id, v)
+            mgr.notifyAppWidgetViewDataChanged(intArrayOf(id), R.id.stack)
+        } catch (e: Throwable) {
+        }
+    }
+
+    /** Daten für Widgets mit Moschee (5, 8, 9). */
+    fun dataFor(ctx: Context, kind: Int, now: Long): WidgetPainter.Fav? = when (kind) {
+        5 -> favData(ctx, now); 8, 9 -> nearData(ctx, now); else -> null
+    }
+
+    /** Ein Widget als Bild in Pixeln zeichnen; liefert Bild, Moschee-Daten und die Route-Tippfläche (in dp). */
+    fun paint(ctx: Context, kind: Int, wDp: Int, hDp: Int, cacheId: Int?, now: Long): Triple<android.graphics.Bitmap, WidgetPainter.Fav?, android.graphics.RectF?> {
+        val s = min(3f, ctx.resources.displayMetrics.density)
+        val w = max(1, (wDp * s).toInt())
+        val h = max(1, (hDp * s).toInt())
+        val wx = Weather.current(ctx)
+        val key = "$kind-$w-$h-${wx?.at ?: 0}-${now / 900_000L}"
+        var base = cacheId?.let { synchronized(bases) { bases[it] } }
+        if (base == null || base.key != key) {
+            val u = s * min(w / (170f * s), h / (170f * s)).coerceIn(0.78f, 1.12f)
+            base = WidgetPainter.base(ctx, w, h, u, now, key)
+            if (cacheId != null) synchronized(bases) { bases[cacheId] = base }
+        }
+        val fav = dataFor(ctx, kind, now)
+        synchronized(WidgetPainter) {
+            val bmp = WidgetPainter.draw(ctx, kind, base, s, now, fav)
+            val hr = WidgetPainter.hit?.let { android.graphics.RectF(it.left / s, it.top / s, it.right / s, it.bottom / s) }
+            return Triple(bmp, fav, if (fav?.lat != null) hr else null)
+        }
+    }
+
+    /** Öffnet Route (mit Ziel) oder die App. */
+    fun routeIntent(ctx: Context, fav: WidgetPainter.Fav): Intent =
+        Intent(ctx, RouteActivity::class.java).putExtra("lat", fav.lat ?: 0.0).putExtra("lng", fav.lng ?: 0.0).putExtra("name", fav.name)
+
+    /** Tippfläche „Route“ über dem Bild platzieren (Android 12+). */
+    fun placeHit(v: RemoteViews, hitId: Int, r: android.graphics.RectF?) {
+        if (r == null || Build.VERSION.SDK_INT < 31) {
+            v.setViewVisibility(hitId, android.view.View.GONE)
+            return
+        }
+        val dip = android.util.TypedValue.COMPLEX_UNIT_DIP
+        val m = 3f
+        v.setViewVisibility(hitId, android.view.View.VISIBLE)
+        v.setViewLayoutMargin(hitId, RemoteViews.MARGIN_LEFT, max(0f, r.left - m), dip)
+        v.setViewLayoutMargin(hitId, RemoteViews.MARGIN_TOP, max(0f, r.top - m), dip)
+        v.setViewLayoutWidth(hitId, r.width() + 2 * m, dip)
+        v.setViewLayoutHeight(hitId, r.height() + 2 * m, dip)
+    }
+
     /** Größe des Widgets in dp (Hochformat: Breite = min, Höhe = max). */
-    private fun sizeDp(mgr: AppWidgetManager, id: Int, kind: Int): Pair<Int, Int> {
-        val (dw, dh) = when (kind) { 1, 2 -> 170 to 170; 3, 7 -> 360 to 80; 6 -> 360 to 380; 8 -> 360 to 190; else -> 360 to 170 }
+    fun sizeDp(mgr: AppWidgetManager, id: Int, kind: Int): Pair<Int, Int> {
+        val (dw, dh) = when (kind) { 1, 2 -> 170 to 170; 3, 7, 9, 11 -> 360 to 80; 6 -> 360 to 380; 8 -> 360 to 190; else -> 360 to 170 }
         val o = mgr.getAppWidgetOptions(id)
         val w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).takeIf { it > 0 } ?: dw
         val h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { it > 0 } ?: dh
@@ -189,12 +284,13 @@ object Widgets {
         val travel = travelMin(dist, Prefs.travelMode)
         val distLine = if (!withDist) null else Mosques.fmtDist(dist) + " · " +
             t(if (Prefs.travelMode == 1) "w_dist_walk" else "w_dist_car", Fmt.duration(travel * 60_000L))
-        val f = mosqueFocus(m, evs, now) ?: return WidgetPainter.Fav(NameFmt.name(m.name), "", "–", null, null, travel, distLine = distLine)
+        val f = mosqueFocus(m, evs, now) ?: return WidgetPainter.Fav(NameFmt.name(m.name), "", "–", null, null, travel, distLine = distLine, lat = m.lat, lng = m.lng)
         val after = if (f.phase == 2 && f.nextTitle != null && f.nextAdhanMs != null)
             f.nextTitle + " · " + t("mq_adhan_in", WidgetPainter.cd(f.nextAdhanMs - now)) else null
         return WidgetPainter.Fav(
             NameFmt.name(m.name), "${WidgetPainter.short(f.ev)} · ${t("adhan")}".uppercase(),
-            f.adhanTxt, f.adhanMs, f.iqMs, travel, f.phase, after, distLine
+            f.adhanTxt, f.adhanMs, f.iqMs, travel, f.phase, after, distLine,
+            prayer = WidgetPainter.short(f.ev), lat = m.lat, lng = m.lng
         )
     }
 
@@ -202,42 +298,28 @@ object Widgets {
         try {
             val now = System.currentTimeMillis()
             val (wDp, hDp) = sizeDp(mgr, id, kind)
-            // volle Bildschirmschärfe für Schrift, höchstens Faktor 3
-            val s = min(3f, ctx.resources.displayMetrics.density)
-            val w = max(1, (wDp * s).toInt())
-            val h = max(1, (hDp * s).toInt())
-            // Himmel nur neu rechnen, wenn sich Größe, Wetter oder die Viertelstunde ändert
-            val wx = Weather.current(ctx)
-            val key = "$kind-$w-$h-${wx?.at ?: 0}-${now / 900_000L}"
-            var base = synchronized(bases) { bases[id] }
-            if (base == null || base.key != key) {
-                val u = s * min(w / (170f * s), h / (170f * s)).coerceIn(0.78f, 1.12f)
-                base = WidgetPainter.base(ctx, w, h, u, now, key)
-                synchronized(bases) { bases[id] = base }
-            }
-            val bmp = WidgetPainter.draw(ctx, kind, base, s, now, when (kind) { 5 -> favData(ctx, now); 8 -> nearData(ctx, now); else -> null })
+            val (bmp, fav, hr) = paint(ctx, kind, wDp, hDp, id, now)
             val v = RemoteViews(ctx.packageName, R.layout.widget_img)
             v.setImageViewBitmap(R.id.bg, bmp)
             v.setContentDescription(R.id.bg, describe(kind, now))
             v.setOnClickPendingIntent(R.id.root, openApp(ctx))
+            placeHit(v, R.id.hit, hr)
+            if (hr != null && fav != null) {
+                v.setOnClickPendingIntent(R.id.hit, PendingIntent.getActivity(ctx, 3000 + id, routeIntent(ctx, fav),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+                v.setContentDescription(R.id.hit, t("w_route") + " · " + fav.name)
+            }
             mgr.updateAppWidget(id, v)
         } catch (e: Throwable) {
         }
     }
 
     /** Widget als Bild in fester Größe (für die interne Vorschau-Seite der automatischen Screenshots). */
-    fun render(ctx: Context, kind: Int, wDp: Int, hDp: Int): android.graphics.Bitmap {
-        val now = System.currentTimeMillis()
-        val s = min(3f, ctx.resources.displayMetrics.density)
-        val w = max(1, (wDp * s).toInt())
-        val h = max(1, (hDp * s).toInt())
-        val u = s * min(w / (170f * s), h / (170f * s)).coerceIn(0.78f, 1.12f)
-        val base = WidgetPainter.base(ctx, w, h, u, now, "preview-$kind-$w-$h")
-        return WidgetPainter.draw(ctx, kind, base, s, now, when (kind) { 5 -> favData(ctx, now); 8 -> nearData(ctx, now); else -> null })
-    }
+    fun render(ctx: Context, kind: Int, wDp: Int, hDp: Int): android.graphics.Bitmap =
+        paint(ctx, kind, wDp, hDp, null, System.currentTimeMillis()).first
 
     /** Vorlese-Text für Bedienungshilfen (das Widget ist ein Bild). */
-    private fun describe(kind: Int, now: Long): String {
+    fun describe(kind: Int, now: Long): String {
         val c = WidgetPainter.chain(now)
         return "${c.next.title} ${t("at_time", Fmt.time(c.next.at))}, ${WidgetPainter.cd(c.next.at - now)}"
     }

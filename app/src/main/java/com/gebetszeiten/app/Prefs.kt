@@ -89,6 +89,20 @@ object Prefs {
         get() = sp.getBoolean("autoUpdate", true)
         set(v) = edit { putBoolean("autoUpdate", v) }
 
+    /** Inhalt der Widget-Stapel (Widget-Arten, Reihenfolge wie Widgets.STACK_BIG / STACK_SLIM) */
+    fun stackKinds(slim: Boolean): List<Int> {
+        val all = if (slim) Widgets.STACK_SLIM else Widgets.STACK_BIG
+        val def = if (slim) "9,3,7" else "8,5,4"
+        val set = (sp.getString(if (slim) "stackSlim" else "stackBig", def) ?: def).split(",").mapNotNull { it.trim().toIntOrNull() }.toSet()
+        return all.filter { it in set }
+    }
+
+    fun setStackKind(slim: Boolean, kind: Int, on: Boolean) {
+        val cur = stackKinds(slim).toMutableSet()
+        if (on) cur += kind else cur -= kind
+        edit { putString(if (slim) "stackSlim" else "stackBig", cur.joinToString(",")) }
+    }
+
     /** „Meine Moschee“-Karte auf „Heute“ zeigen */
     var showFav: Boolean
         get() = sp.getBoolean("showFav", true)
