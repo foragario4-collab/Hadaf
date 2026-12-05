@@ -142,6 +142,14 @@ fun App() {
     // Material-Bausteine (Dialoge, Ladekreise, Textauswahl) passen sich hell/dunkel an
     androidx.compose.material3.MaterialTheme(colorScheme = materialScheme(pal)) {
     CompositionLocalProvider(LocalPal provides pal, LocalLayoutDirection provides dir) {
+        // Statusleiste (Uhrzeit, Akku): auf dem Himmel je nach Helligkeit, sonst passend zu Hell/Dunkel
+        val onSky = !Prefs.setupDone || (tab == 0 && !showSettings)
+        val lightIcons = if (onSky) SkyBar.lightIcons else pal.dark
+        val view = androidx.compose.ui.platform.LocalView.current
+        androidx.compose.runtime.SideEffect {
+            val w = (view.context as? android.app.Activity)?.window
+            if (w != null) androidx.core.view.WindowCompat.getInsetsController(w, view).isAppearanceLightStatusBars = !lightIcons
+        }
         if (!Prefs.setupDone) {
             OnboardingScreen(v)
             return@CompositionLocalProvider

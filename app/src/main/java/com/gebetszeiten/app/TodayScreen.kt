@@ -123,6 +123,7 @@ fun TodayScreen(v: Int, onSettings: () -> Unit = {}, onOpenMap: () -> Unit = {})
     val tint = Color(0xFF0E1426).copy(alpha = tintA)
     val gPal = remember(Math.round(sky.listLum * 20f)) { glassPal(sky).copy(card = Color.Transparent) }
     val (fg, shadow) = rememberSkyText(sky)
+    SkyBar.lightIcons = fg == Color.White
     val wx = sky.wx
     val gpsFresh = Prefs.lastGpsAt > now - 6 * 3600_000L && Prefs.lastGpsLat != 0.0
     val awayShown = isToday && !Prefs.autoLoc && gpsFresh &&

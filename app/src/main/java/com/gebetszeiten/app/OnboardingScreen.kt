@@ -137,6 +137,7 @@ fun OnboardingScreen(v: Int) {
     val now = remember { System.currentTimeMillis() }
     val sky = rememberSky(now)
     val (fg, shade) = rememberSkyText(sky)
+    SkyBar.lightIcons = fg == Color.White
     val subFg = fg.copy(alpha = 0.82f)
     // Glas: auf dunklem Himmel weiß getönt (wie im Entwurf), auf hellem Himmel dunkel getönt, damit Schrift lesbar bleibt
     val bright = sky.listLum >= 0.3f
