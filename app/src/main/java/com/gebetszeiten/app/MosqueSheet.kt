@@ -203,6 +203,12 @@ fun BoxScope.MosqueBottomSheet(
             if (kotlin.math.abs(h.value - back) > 1f) h.animateTo(back, spring(dampingRatio = 0.85f, stiffness = 380f))
         }
     }
+    // Zurück-Taste/-Geste: erst die Moschee schließen, dann die hochgezogene Liste einklappen – nicht die App verlassen
+    val mapActive = LocalMapActive.current
+    androidx.activity.compose.BackHandler(enabled = mapActive && (selected != null || h.value > peekPx + 1f)) {
+        if (selected != null) onClose()
+        else scope.launch { h.animateTo(peekPx, spring(dampingRatio = 0.85f, stiffness = 380f)) }
+    }
     // Ziel folgt der gemessenen Höhe: ändert sie sich während der Bewegung, wird einfach neu angesteuert
     LaunchedEffect(wantMid, midPx, selected?.id) {
         if (selected != null && wantMid) h.animateTo(midPx, spring(dampingRatio = 0.85f, stiffness = 380f))

@@ -176,7 +176,7 @@ fun App() {
                                     .fillMaxSize()
                                     .offset { androidx.compose.ui.unit.IntOffset(if (tab == 2) 0 else 100_000, 0) }
                                     .graphicsLayer { alpha = if (tab == 2) 1f else 0f }
-                            ) { MapScreen(v) }
+                            ) { CompositionLocalProvider(LocalMapActive provides (tab == 2)) { MapScreen(v) } }
                         }
                     }
                 }

@@ -95,6 +95,9 @@ val LocalPal = staticCompositionLocalOf { LightPal }
 /** Höhe unten, die die schwebende Glas-Leiste (Heute · Qibla · Karte) belegt – Seiten halten sie frei, Hintergrund läuft darunter weiter. */
 val LocalBottomBar = androidx.compose.runtime.compositionLocalOf { 0.dp }
 
+/** Ist die Karte gerade der sichtbare Tab? (Sie bleibt im Hintergrund bestehen – dann darf sie „Zurück“ nicht abfangen.) */
+val LocalMapActive = androidx.compose.runtime.compositionLocalOf { true }
+
 /**
  * Platz für Blätter über der ganzen App (über Tab-Leiste und Statusleiste), ohne eigenes Fenster –
  * so stimmen Ränder, Abdunkeln und Abstände zur Navigationsleiste immer.

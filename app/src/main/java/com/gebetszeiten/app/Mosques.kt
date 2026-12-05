@@ -141,10 +141,28 @@ object Mosques {
             }
         } catch (e: Exception) {
         }
+        // Einmalig aufräumen: Version 6.7 hat bei gleichem Namen auch Moscheen aus anderen Ländern übernommen
+        // (z. B. „Eyüp Sultan“ aus Norwegen). Solche Treffer verlieren Link, Zeiten und falsche Adresse wieder.
+        val fixSp = ctx.getSharedPreferences("aufraeumen", Context.MODE_PRIVATE)
+        var fixed = false
+        if (!fixSp.getBoolean("mbOrt1", false)) {
+            Prefs.init(ctx)
+            val city = Prefs.place
+            for (i in list.indices) {
+                val x = list[i]
+                if (x.source == "MasjidBox" && x.fetchedAt > 1796454000000L && x.address.isNotBlank() &&
+                    city.isNotBlank() && !x.address.contains(city, true)
+                ) {
+                    list[i] = x.copy(url = null, source = "Eigene", address = "", adhan = emptyMap(), iqamah = emptyMap(), fetchedAt = 0L)
+                    fixed = true
+                }
+            }
+            fixSp.edit().putBoolean("mbOrt1", true).apply()
+        }
         val unique = list.distinctBy { it.id }.distinctBy { it.url ?: it.id }
         own = java.util.concurrent.CopyOnWriteArrayList(unique)
         overrides = ov
-        if (unique.size != list.size) saveOwn(ctx)
+        if (unique.size != list.size || fixed) saveOwn(ctx)
     }
 
     private fun saveOwn(ctx: Context) {
@@ -629,7 +647,11 @@ object Mosques {
                 val streetOk = myStreet != null && streetKey(rAddr) == myStreet
                 val rWords = normWords(r.optString("name")).filter { it !in GENERIC }.toSet()
                 val common = myWords.intersect(rWords).size
-                val nameOk = myWords.isNotEmpty() && common >= 1 && common * 2 >= minOf(myWords.size, rWords.size).coerceAtLeast(1)
+                // Name allein reicht nicht (gleichnamige Moscheen gibt es weltweit): der Ort muss auch passen
+                val city = normWords(Prefs.place).firstOrNull()
+                val plz = Regex("\\b\\d{4,5}\\b").find(m.address)?.value
+                val sameCity = (city != null && normWords(rAddr).contains(city)) || (plz != null && rAddr.contains(plz))
+                val nameOk = sameCity && myWords.isNotEmpty() && common >= 1 && common * 2 >= minOf(myWords.size, rWords.size).coerceAtLeast(1)
                 if (!streetOk && !nameOk) continue
                 val d = masjidboxApi(slug, emptyMap()) ?: continue
                 if (d.adhan.isEmpty()) continue
