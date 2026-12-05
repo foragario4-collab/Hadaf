@@ -317,10 +317,11 @@ fun BoxScope.MosqueBottomSheet(
             kotlinx.coroutines.delay(1100) // Regeln der Adresssuche: höchstens 1 Anfrage pro Sekunde
         }
         var found = false
-        for (m in near.take(8)) {
+        for (m in near) {
             if (hasTimes(m) || !Mosques.shouldAutoFind(ctx, m.id)) continue
+            val withAddr = if (m.address.isBlank()) m.copy(address = addrs[m.id] ?: "") else m
             val d = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                try { Mosques.findTimes(m) } catch (e: Exception) { null }
+                try { Mosques.findTimes(withAddr) } catch (e: Exception) { null }
             }
             if (d != null && (d.adhan.isNotEmpty() || d.iqamah.isNotEmpty())) {
                 Mosques.attachLink(ctx, m, d)

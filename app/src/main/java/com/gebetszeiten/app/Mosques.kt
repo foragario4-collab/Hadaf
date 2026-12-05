@@ -584,6 +584,61 @@ object Mosques {
         }
     }
 
+    private fun normWords(s: String): List<String> {
+        val x = java.text.Normalizer.normalize(s.lowercase(Locale.ROOT), java.text.Normalizer.Form.NFD)
+            .replace(Regex("\\p{M}+"), "").replace("ß", "ss")
+        return x.split(Regex("[^a-z0-9]+")).filter { it.length >= 3 }
+    }
+
+    /** Straße + Hausnummer vergleichbar machen: „Kaiser-Ebersdorfer-Straße 45“ → „kaiserebersdorferstr45“ */
+    private fun streetKey(addr: String): String? {
+        val x = java.text.Normalizer.normalize(addr.lowercase(Locale.ROOT), java.text.Normalizer.Form.NFD)
+            .replace(Regex("\\p{M}+"), "").replace("ß", "ss")
+            .replace(Regex("(strasse|str\\.|str\\b|gasse|g\\.|weg|platz|allee|ring|street|road)(?![a-z])"), "§")
+        val mm = Regex("([a-z\\- ]{3,}?)\\s*§?\\s*(\\d{1,4}[a-z]?)").find(x) ?: return null
+        val k = mm.groupValues[1].replace(Regex("[^a-z]"), "") + mm.groupValues[2]
+        return if (k.length >= 6) k else null
+    }
+
+    private val GENERIC = setOf("moschee", "mosque", "masjid", "mescid", "camii", "cami", "dzamija", "verein", "gebetsraum",
+        "islamische", "islamischer", "islamisches", "islamic", "center", "centre", "zentrum", "kulturzentrum", "kulturverein",
+        "the", "und", "der", "die", "das", "wien", "vienna", "graz", "linz")
+
+    /**
+     * Moschee bei MasjidBox suchen (Name, dann Adresse). Ein Treffer zählt nur, wenn Straße + Hausnummer passen
+     * oder die besonderen Wörter im Namen übereinstimmen – damit keine falsche Moschee übernommen wird.
+     */
+    private fun masjidboxSearch(m: Mosque): Draft? {
+        val hdr = mapOf("apikey" to MB_KEY, "Accept" to "application/json")
+        val myStreet = streetKey(m.address)
+        val myWords = normWords(m.name).filter { it !in GENERIC }.toSet()
+        val keywords = LinkedHashSet<String>()
+        if (myWords.isNotEmpty()) keywords += m.name
+        if (myStreet != null) keywords += m.address.substringBefore(",").trim()
+        for (kw in keywords) {
+            val arr = try {
+                JSONArray(httpGet("https://api.masjidbox.com/1.0/masjidbox/landing/search?keyword=" + URLEncoder.encode(kw, "UTF-8"), browser = true, headers = hdr))
+            } catch (e: Exception) {
+                continue
+            }
+            for (i in 0 until arr.length()) {
+                val r = arr.optJSONObject(i) ?: continue
+                val slug = r.optString("slug").takeIf { it.isNotBlank() } ?: continue
+                if (r.has("prayerTimes") && r.isNull("prayerTimes")) continue   // Seite geschlossen
+                val rAddr = r.opt("address").let { if (it is String) it else (it as? JSONObject)?.optString("formatted") ?: "" }
+                val streetOk = myStreet != null && streetKey(rAddr) == myStreet
+                val rWords = normWords(r.optString("name")).filter { it !in GENERIC }.toSet()
+                val common = myWords.intersect(rWords).size
+                val nameOk = myWords.isNotEmpty() && common >= 1 && common * 2 >= minOf(myWords.size, rWords.size).coerceAtLeast(1)
+                if (!streetOk && !nameOk) continue
+                val d = masjidboxApi(slug, emptyMap()) ?: continue
+                if (d.adhan.isEmpty()) continue
+                return d.copy(url = "https://masjidbox.com/prayer-times/$slug", name = d.name.ifBlank { r.optString("name") })
+            }
+        }
+        return null
+    }
+
     fun findTimes(m: Mosque): Draft? {
         // 0) Eigene Website der Moschee (aus OpenStreetMap) → verlinkte MasjidBox-/Mawaqit-Seite
         m.website?.let { w ->
@@ -610,6 +665,8 @@ object Mosques {
         if (best != null) {
             return Draft(best.name, best.address, best.lat, best.lng, "Mawaqit", best.url ?: "https://mawaqit.net", best.adhan, best.iqamah)
         }
+        // MasjidBox-Suche nach Name und Adresse (liefert Adhan + Iqamah)
+        masjidboxSearch(m)?.let { return it }
         if (m.name.isNotBlank() && !m.name.equals("Moschee", true) && !m.name.equals("Gebetsraum", true)) {
             return searchByName(m.name)
         }
