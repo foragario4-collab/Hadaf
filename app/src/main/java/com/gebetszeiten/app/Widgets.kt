@@ -71,9 +71,13 @@ open class StackWidget(private val slim: Boolean) : AppWidgetProvider() {
     override fun onReceive(ctx: Context, intent: Intent) {
         if (intent.action == Widgets.ACTION_NEXT) {
             val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 0)
-            android.util.Log.i("HadafW", "next $id")
+            Prefs.init(ctx)
+            val n = Prefs.stackKinds(slim).size.coerceAtLeast(1)
+            val sp = ctx.getSharedPreferences("stackpos", Context.MODE_PRIVATE)
+            val idx = (sp.getInt("p$id", 0) + 1) % n
+            sp.edit().putInt("p$id", idx).apply()
             val v = RemoteViews(ctx.packageName, R.layout.widget_stack)
-            v.showNext(R.id.stack)
+            v.setDisplayedChild(R.id.stack, idx)
             AppWidgetManager.getInstance(ctx).partiallyUpdateAppWidget(id, v)
             return
         }
@@ -218,6 +222,8 @@ object Widgets {
                 Intent(ctx, cls).setAction(ACTION_NEXT).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
             v.setViewVisibility(R.id.next, if (Prefs.stackKinds(slim).size > 1) android.view.View.VISIBLE else android.view.View.GONE)
+            val n = Prefs.stackKinds(slim).size.coerceAtLeast(1)
+            v.setDisplayedChild(R.id.stack, ctx.getSharedPreferences("stackpos", Context.MODE_PRIVATE).getInt("p$id", 0) % n)
             mgr.updateAppWidget(id, v)
             mgr.notifyAppWidgetViewDataChanged(intArrayOf(id), R.id.stack)
         } catch (e: Throwable) {
