@@ -109,4 +109,5 @@ adb shell am start -n $PKG/.WidgetPreviewActivity --es kinds "8,9,3" --ez stack 
 adb shell appwidget grantbind --package $PKG --user 0 || true
 adb shell am start -n $PKG/.WidgetPreviewActivity --ez host true; shot "widgets-host" 15
 adb shell input tap 1000 330; shot "widgets-host2" 3
+adb logcat -d -v brief 2>/dev/null | grep -iE "AppWidget|RemoteViews|InflateException|Caused by|Exception" | tail -120 > shots/widget-log.txt || true
 ls -la shots
