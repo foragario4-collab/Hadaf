@@ -342,8 +342,8 @@ object Widgets {
     }
 
     /** Widget als Bild in fester Größe (für die interne Vorschau-Seite der automatischen Screenshots). */
-    fun render(ctx: Context, kind: Int, wDp: Int, hDp: Int): android.graphics.Bitmap =
-        paint(ctx, kind, wDp, hDp, null, System.currentTimeMillis()).first
+    fun render(ctx: Context, kind: Int, wDp: Int, hDp: Int, dots: Pair<Int, Int>? = null): android.graphics.Bitmap =
+        paint(ctx, kind, wDp, hDp, null, System.currentTimeMillis(), dots).first
 
     /** Vorlese-Text für Bedienungshilfen (das Widget ist ein Bild). */
     fun describe(kind: Int, now: Long): String {

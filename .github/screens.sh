@@ -105,4 +105,5 @@ done
 adb shell am start -n $PKG/.MainActivity --ei openTab 2; sleep 25
 adb shell am start -n $PKG/.WidgetPreviewActivity --es kinds "8,9,5,4"; shot "widgets-1" 8
 adb shell am start -n $PKG/.WidgetPreviewActivity --es kinds "1,2,3,7"; shot "widgets-2" 8
+adb shell am start -n $PKG/.WidgetPreviewActivity --es kinds "8,9,3" --ez stack true; shot "widgets-3" 8
 ls -la shots
