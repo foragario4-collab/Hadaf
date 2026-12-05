@@ -984,14 +984,37 @@ object Mosques {
         "assr" to "ASR", "asr" to "ASR", "ikindi" to "ASR",
         "maghrib" to "MAGHRIB", "maghreb" to "MAGHRIB", "akşam" to "MAGHRIB",
         "ishaa" to "ISHA", "isha" to "ISHA", "icha" to "ISHA", "yatsı" to "ISHA",
-        "jumuah" to "JUMUAH", "jumua" to "JUMUAH", "jumu'ah" to "JUMUAH", "jummah" to "JUMUAH", "joumouaa" to "JUMUAH", "cuma" to "JUMUAH"
+        "jumuah" to "JUMUAH", "jumua" to "JUMUAH", "jumu'ah" to "JUMUAH", "jummah" to "JUMUAH", "joumouaa" to "JUMUAH", "cuma" to "JUMUAH",
+        // Bosnisch/Serbisch
+        "podne" to "DHUHR", "ikindija" to "ASR", "akšam" to "MAGHRIB", "aksam" to "MAGHRIB", "jacija" to "ISHA", "džuma" to "JUMUAH", "dzuma" to "JUMUAH",
+        // Arabisch (z. B. MasjidBox „awqat-salat“)
+        "الفجر" to "FAJR", "فجر" to "FAJR", "الصبح" to "FAJR", "الظهر" to "DHUHR", "ظهر" to "DHUHR", "العصر" to "ASR", "عصر" to "ASR",
+        "المغرب" to "MAGHRIB", "مغرب" to "MAGHRIB", "العشاء" to "ISHA", "عشاء" to "ISHA", "الجمعة" to "JUMUAH", "جمعة" to "JUMUAH"
     )
+
+    /** Wort für Iqamah in den üblichen Sprachen (Iqamah, Iqâma, Ikamet, إقامة …) */
+    private fun isIqWord(w: String?): Boolean {
+        val x = w?.lowercase()?.trim(':', ',', '.', '*', '(', ')') ?: return false
+        return x.startsWith("iq") || x.startsWith("ikam") || x.startsWith("إقام") || x.startsWith("اقام") ||
+            x.startsWith("الإقام") || x.startsWith("الاقام")
+    }
 
     /** Liest „Label hh mm Iqâma hh mm“-Folgen aus dem Seitentext. */
     private fun parseTimes(text: String): Pair<Map<String, String>, Map<String, String>> {
         // Wörter und Zahlen trennen, die ohne Leerzeichen aneinander stehen (MasjidBox: „Iqâma6:27“, „00Stunden“).
         // Nur bei mindestens zwei Buchstaben, damit „13h30“ als Uhrzeit erhalten bleibt.
-        val sep = text
+        // arabisch-indische Ziffern → 0–9, Richtungszeichen entfernen
+        val norm = buildString(text.length) {
+            for (ch in text) append(
+                when (ch) {
+                    in '\u0660'..'\u0669' -> '0' + (ch - '\u0660')
+                    in '\u06F0'..'\u06F9' -> '0' + (ch - '\u06F0')
+                    '\u200E', '\u200F', '\u061C' -> ' '
+                    else -> ch
+                }
+            )
+        }
+        val sep = norm
             .replace(Regex("(?<=\\p{L}\\p{L})(?=\\d)"), " ")
             .replace(Regex("(?<=\\d)(?=\\p{L}\\p{L})"), " ")
         val tok = sep.split(' ').filter { it.isNotBlank() }
@@ -1024,7 +1047,7 @@ object Mosques {
                 if (t != null) {
                     adhan[key] = t.first
                     var j = t.second
-                    if (tok.getOrNull(j)?.lowercase()?.startsWith("iq") == true) {
+                    if (isIqWord(tok.getOrNull(j))) {
                         val t2 = timeAt(j + 1)
                         if (t2 != null) {
                             iq[key] = t2.first
@@ -1123,8 +1146,20 @@ object Mosques {
             lastFetchInfo = "kein gültiger Link"
             throw IllegalArgumentException("kein gültiger Link")
         }
-        val u = url.trim().let { if (it.startsWith("http")) it else "https://$it" }
-        val html = httpGet(u, browser = true)
+        val u0 = url.trim().let { if (it.startsWith("http")) it else "https://$it" }
+        // MasjidBox gibt es in vielen Sprachen (/gebetszeiten/, /bon-tider/, /awqat-salat/ …) – immer die englische
+        // Seite laden, deren Aufbau („Fajr 5:54 Iqamah 6:39“) sicher erkannt wird
+        val en = Regex("(?i)^(https?://(?:www\\.)?masjidbox\\.com)/[a-z\\-]+/([^/?#]+).*$").find(u0)
+            ?.let { "${it.groupValues[1]}/prayer-times/${it.groupValues[2]}" } ?: u0
+        // klappt die englische Seite nicht, den Link genau so nehmen, wie er eingegeben wurde
+        var u = en
+        val html = try {
+            httpGet(en, browser = true)
+        } catch (e: Exception) {
+            if (en == u0) throw e
+            u = u0
+            httpGet(u0, browser = true)
+        }
         lastFetchInfo = "OK, ${html.length / 1024} kB"
         val title = Regex("(?is)<title[^>]*>(.*?)</title>").find(html)?.groupValues?.get(1)?.let { strip(it) }
             ?.takeIf { it.isNotBlank() }
