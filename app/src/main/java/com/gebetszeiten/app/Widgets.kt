@@ -197,12 +197,12 @@ object Widgets {
     }
 
     /** Daten für Widgets mit Moschee (5, 8, 9). */
-    fun dataFor(ctx: Context, kind: Int, now: Long): WidgetPainter.Fav? = when (kind) {
+    internal fun dataFor(ctx: Context, kind: Int, now: Long): WidgetPainter.Fav? = when (kind) {
         5 -> favData(ctx, now); 8, 9 -> nearData(ctx, now); else -> null
     }
 
     /** Ein Widget als Bild in Pixeln zeichnen; liefert Bild, Moschee-Daten und die Route-Tippfläche (in dp). */
-    fun paint(ctx: Context, kind: Int, wDp: Int, hDp: Int, cacheId: Int?, now: Long): Triple<android.graphics.Bitmap, WidgetPainter.Fav?, android.graphics.RectF?> {
+    internal fun paint(ctx: Context, kind: Int, wDp: Int, hDp: Int, cacheId: Int?, now: Long): Triple<android.graphics.Bitmap, WidgetPainter.Fav?, android.graphics.RectF?> {
         val s = min(3f, ctx.resources.displayMetrics.density)
         val w = max(1, (wDp * s).toInt())
         val h = max(1, (hDp * s).toInt())
@@ -223,7 +223,7 @@ object Widgets {
     }
 
     /** Öffnet Route (mit Ziel) oder die App. */
-    fun routeIntent(ctx: Context, fav: WidgetPainter.Fav): Intent =
+    internal fun routeIntent(ctx: Context, fav: WidgetPainter.Fav): Intent =
         Intent(ctx, RouteActivity::class.java).putExtra("lat", fav.lat ?: 0.0).putExtra("lng", fav.lng ?: 0.0).putExtra("name", fav.name)
 
     /** Tippfläche „Route“ über dem Bild platzieren (Android 12+). */
