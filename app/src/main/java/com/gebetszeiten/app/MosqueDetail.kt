@@ -566,6 +566,10 @@ internal fun MosqueDetailNew(
 private fun LinkEditor(m: Mosque, link: String, busy: Boolean, onChange: (String) -> Unit, onLoad: () -> Unit, onRemove: () -> Unit, onPaste: (String) -> Unit) {
     val p = LocalPal.current
     val ctx = LocalContext.current
+    // Beim Laden die Tastatur schließen, damit Ergebnis und Zeiten sofort sichtbar sind
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    val kb = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val load: () -> Unit = { kb?.hide(); focus.clearFocus(); onLoad() }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(p.bg).padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
@@ -577,10 +581,12 @@ private fun LinkEditor(m: Mosque, link: String, busy: Boolean, onChange: (String
                 BasicTextField(
                     value = link, onValueChange = onChange, singleLine = true,
                     textStyle = TextStyle(color = p.text, fontSize = 14.sp), cursorBrush = SolidColor(BLUE),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth()
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = androidx.compose.ui.text.input.ImeAction.Go),
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onGo = { load() }),
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
-            Box(Modifier.clip(RoundedCornerShape(9.dp)).background(BLUE).tap { onLoad() }.padding(horizontal = 12.dp, vertical = 9.dp)) {
+            Box(Modifier.clip(RoundedCornerShape(9.dp)).background(BLUE).tap { load() }.padding(horizontal = 12.dp, vertical = 9.dp)) {
                 Txt(if (busy) t("loading") else t("load"), 14, FontWeight.SemiBold, Color.White, maxLines = 1)
             }
         }
@@ -589,6 +595,7 @@ private fun LinkEditor(m: Mosque, link: String, busy: Boolean, onChange: (String
                 Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(10.dp)).background(p.bg).tap {
                     val cm = ctx.getSystemService(android.content.ClipboardManager::class.java)
                     val txt = cm?.primaryClip?.getItemAt(0)?.coerceToText(ctx)?.toString()?.trim().orEmpty()
+                    kb?.hide(); focus.clearFocus()
                     if (txt.isNotBlank() && txt.length < 600) onPaste(txt)
                 },
                 contentAlignment = Alignment.Center
