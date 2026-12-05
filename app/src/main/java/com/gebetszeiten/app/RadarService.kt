@@ -128,6 +128,10 @@ class RadarService : Service(), LocationListener {
         // Immer dieselbe Mitteilung aktualisieren (nächste Moschee wechselt einfach mit) – keine zusätzlichen Meldungen
         val near = Mosques.nearest(this, loc.latitude, loc.longitude)
         getSystemService(NotificationManager::class.java)?.notify(ID, build(near))
+        // für das Widget „Nächste Moschee“
+        getSharedPreferences("radarfix", MODE_PRIVATE).edit()
+            .putFloat("lat", loc.latitude.toFloat()).putFloat("lng", loc.longitude.toFloat()).putLong("at", System.currentTimeMillis()).apply()
+        Widgets.updateNear(this)
     }
 
     private fun nextPrayer(): Ev {

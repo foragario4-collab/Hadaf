@@ -1,5 +1,6 @@
 <resources>
     <string name="app_name">Hadaf</string>
+    <string name="widget_w8_desc">Immer die Moschee, die dir gerade am nächsten ist</string>
     <string name="widget_medium_desc">Gebetszeiten: alle Gebete mit Countdown</string>
     <string name="widget_small_desc">Countdown bis zum nächsten Gebet</string>
     <string name="widget_w2_desc">Ring: Countdown bis zum nächsten Gebet</string>

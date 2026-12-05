@@ -52,6 +52,7 @@ class MediumWidget : SkyWidget(4)  // W4 Gebetszeiten
 class MosqueWidget : SkyWidget(5)  // W5 Meine Moschee
 class DayWidget : SkyWidget(6)     // W6 Ganzer Tag
 class BandWidget : SkyWidget(7)    // W7 Gebets-Band
+class NearWidget : SkyWidget(8)    // W8 Nächste Moschee
 
 /** Minutentakt: Countdowns springen jede Minute weiter (weckt das Handy nicht auf). */
 class WidgetTick : BroadcastReceiver() {
@@ -68,8 +69,17 @@ object Widgets {
     private val classes = mapOf(
         1 to SmallWidget::class.java, 2 to RingWidget::class.java, 3 to BarWidget::class.java,
         4 to MediumWidget::class.java, 5 to MosqueWidget::class.java, 6 to DayWidget::class.java,
-        7 to BandWidget::class.java
+        7 to BandWidget::class.java, 8 to NearWidget::class.java
     )
+
+    /** Nur „Nächste Moschee“ neu zeichnen (vom Radar bei jedem neuen Standort). */
+    fun updateNear(ctx: Context) {
+        val app = ctx.applicationContext
+        run {
+            val m = AppWidgetManager.getInstance(app)
+            m.getAppWidgetIds(ComponentName(app, NearWidget::class.java)).forEach { push(app, m, it, 8) }
+        }
+    }
     private val exec = Executors.newSingleThreadExecutor()
     private val bases = HashMap<Int, WidgetPainter.Base>()
     @Volatile private var favCache: Pair<Long, Mosque?>? = null
@@ -138,7 +148,7 @@ object Widgets {
 
     /** Größe des Widgets in dp (Hochformat: Breite = min, Höhe = max). */
     private fun sizeDp(mgr: AppWidgetManager, id: Int, kind: Int): Pair<Int, Int> {
-        val (dw, dh) = when (kind) { 1, 2 -> 170 to 170; 3, 7 -> 360 to 80; 6 -> 360 to 380; else -> 360 to 170 }
+        val (dw, dh) = when (kind) { 1, 2 -> 170 to 170; 3, 7 -> 360 to 80; 6 -> 360 to 380; 8 -> 360 to 190; else -> 360 to 170 }
         val o = mgr.getAppWidgetOptions(id)
         val w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).takeIf { it > 0 } ?: dw
         val h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { it > 0 } ?: dh
@@ -155,17 +165,36 @@ object Widgets {
         return m
     }
 
+    /** Nächste Moschee: Standort vom Live-Radar (wenn frisch), sonst der eingestellte Ort. */
+    private fun nearData(ctx: Context, now: Long): WidgetPainter.Fav? {
+        val sp = ctx.getSharedPreferences("radarfix", Context.MODE_PRIVATE)
+        val fresh = Prefs.radar && now - sp.getLong("at", 0L) < 20 * 60_000L
+        val lat = if (fresh) sp.getFloat("lat", 0f).toDouble() else Prefs.lat
+        val lng = if (fresh) sp.getFloat("lng", 0f).toDouble() else Prefs.lng
+        val m = try {
+            Mosques.list(ctx).filter { it.category != Places.CAT_WUDU }
+                .minByOrNull { Mosques.distance(lat, lng, it.lat, it.lng) }
+        } catch (e: Exception) { null } ?: return null
+        return favFor(m, lat, lng, now, withDist = true)
+    }
+
     private fun favData(ctx: Context, now: Long): WidgetPainter.Fav? {
         val m = favMosque(ctx) ?: return null
+        return favFor(m, Prefs.lat, Prefs.lng, now, withDist = false)
+    }
+
+    private fun favFor(m: Mosque, lat: Double, lng: Double, now: Long, withDist: Boolean): WidgetPainter.Fav {
         val evs = Times.around(now)
-        val dist = Mosques.distance(Prefs.lat, Prefs.lng, m.lat, m.lng)
+        val dist = Mosques.distance(lat, lng, m.lat, m.lng)
         val travel = travelMin(dist, Prefs.travelMode)
-        val f = mosqueFocus(m, evs, now) ?: return WidgetPainter.Fav(NameFmt.name(m.name), "", "–", null, null, travel)
+        val distLine = if (!withDist) null else Mosques.fmtDist(dist) + " · " +
+            t(if (Prefs.travelMode == 1) "w_dist_walk" else "w_dist_car", Fmt.duration(travel * 60_000L))
+        val f = mosqueFocus(m, evs, now) ?: return WidgetPainter.Fav(NameFmt.name(m.name), "", "–", null, null, travel, distLine = distLine)
         val after = if (f.phase == 2 && f.nextTitle != null && f.nextAdhanMs != null)
             f.nextTitle + " · " + t("mq_adhan_in", WidgetPainter.cd(f.nextAdhanMs - now)) else null
         return WidgetPainter.Fav(
             NameFmt.name(m.name), "${WidgetPainter.short(f.ev)} · ${t("adhan")}".uppercase(),
-            f.adhanTxt, f.adhanMs, f.iqMs, travel, f.phase, after
+            f.adhanTxt, f.adhanMs, f.iqMs, travel, f.phase, after, distLine
         )
     }
 
@@ -186,7 +215,7 @@ object Widgets {
                 base = WidgetPainter.base(ctx, w, h, u, now, key)
                 synchronized(bases) { bases[id] = base }
             }
-            val bmp = WidgetPainter.draw(ctx, kind, base, s, now, if (kind == 5) favData(ctx, now) else null)
+            val bmp = WidgetPainter.draw(ctx, kind, base, s, now, when (kind) { 5 -> favData(ctx, now); 8 -> nearData(ctx, now); else -> null })
             val v = RemoteViews(ctx.packageName, R.layout.widget_img)
             v.setImageViewBitmap(R.id.bg, bmp)
             v.setContentDescription(R.id.bg, describe(kind, now))

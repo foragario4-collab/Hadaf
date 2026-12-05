@@ -200,7 +200,9 @@ internal object WidgetPainter {
         /** 0 vor Adhan, 1 bis Iqamah, 2 Iqamah verpasst, 3 begonnen ohne Iqamah */
         val phase: Int = 0,
         /** bei „verpasst“: „Asr · Adhan in 1:52“ */
-        val after: String? = null
+        val after: String? = null,
+        /** nur „Nächste Moschee“: Entfernung und Fahrzeit („650 m · 3 Min mit dem Auto“) */
+        val distLine: String? = null
     )
 
     // ---------- Widgets ----------
@@ -212,7 +214,7 @@ internal object WidgetPainter {
     fun draw(ctx: Context, kind: Int, base: Base, s: Float, now: Long, fav: Fav?): Bitmap {
         val w = base.sky.width
         val h = base.sky.height
-        val (dw, dh) = when (kind) { 1, 2 -> 170f to 170f; 3, 7 -> 360f to 80f; 6 -> 360f to 380f; else -> 360f to 170f }
+        val (dw, dh) = when (kind) { 1, 2 -> 170f to 170f; 3, 7 -> 360f to 80f; 6 -> 360f to 380f; 8 -> 360f to 190f; else -> 360f to 170f }
         val k = min(w / (dw * s), h / (dh * s)).coerceIn(0.78f, 1.12f)
         val u = s * k
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
@@ -229,6 +231,7 @@ internal object WidgetPainter {
             5 -> w5(pen, w, h, fav, now, base.frosted)
             6 -> w6(pen, w, h, chn, now, base.frosted)
             7 -> w7(pen, w, h, chn, now, base.frosted)
+            8 -> w8(pen, w, h, fav, now, base.frosted)
         }
         return out
     }
@@ -390,6 +393,58 @@ internal object WidgetPainter {
             pen.c.restore()
             return
         }
+        favBody(pen, w, y, fav, now, frosted)
+    }
+
+    /** W8 · Nächste Moschee: wie „Meine Moschee“, aber immer die Moschee, die gerade am nächsten ist. */
+    private fun w8(pen: Pen, w: Int, h: Int, fav: Fav?, now: Long, frosted: Bitmap) {
+        val u = pen.u
+        val cx = w / 2f
+        var y = 12f * u
+        // Kopf: kleiner Pfeil + „NÄCHSTE MOSCHEE“, mittig
+        val pl = pen.paint(11f, 700, 0xEBFFFFFF.toInt(), ls = 0.5f)
+        val head = t("w_near").uppercase()
+        val icon = 12f * u
+        val gapI = 5f * u
+        val tw = pen.width(head, pl)
+        val x0 = cx - (icon + gapI + tw) / 2f
+        val lh = pen.lineH(pl)
+        val iy = y + (lh - icon) / 2f
+        val arrow = android.graphics.Path().apply {
+            // Navigationspfeil (24er-Raster): M3 11 L21 3 L13 21 L11 13 Z
+            val k = icon / 24f
+            moveTo(x0 + 3f * k, iy + 11f * k); lineTo(x0 + 21f * k, iy + 3f * k)
+            lineTo(x0 + 13f * k, iy + 21f * k); lineTo(x0 + 11f * k, iy + 13f * k); close()
+        }
+        pen.c.drawPath(arrow, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xEBFFFFFF.toInt() })
+        pen.text(head, x0 + icon + gapI, y, pl, shadows = SH_IN); y += lh + 2f * u
+        if (fav == null) {
+            val r = RectF(14f * u, y + 6f * u, w - 14f * u, h - 12f * u)
+            glass(pen.c, r, 14f * u, frosted, u)
+            val tp = pen.paint(12f, 500, WHITE)
+            val lw = (r.width() - 20f * u).toInt().coerceAtLeast(1)
+            val text = t("w_near_hint")
+            val sl = StaticLayout.Builder.obtain(text, 0, text.length, tp, lw).setAlignment(Layout.Alignment.ALIGN_CENTER).setMaxLines(4).build()
+            pen.c.save()
+            pen.c.translate(r.left + 10f * u, r.top + (r.height() - sl.height) / 2f)
+            sl.draw(pen.c)
+            pen.c.restore()
+            return
+        }
+        val pn = pen.paint(15f, 700, WHITE)
+        pen.fit(fav.name, pn, w - 28f * u, 10f)
+        pen.text(fav.name, cx, y, pn, 1, shadows = SH_IN); y += pen.lineH(pn) + u
+        val pd = pen.paint(11.5f, 500, 0xCCFFFFFF.toInt())
+        val dl = fav.distLine ?: ""
+        pen.fit(dl, pd, w - 28f * u, 8f)
+        pen.text(dl, cx, y, pd, 1, shadows = SH_IN); y += pen.lineH(pd) + 8f * u
+        favBody(pen, w, y, fav, now, frosted)
+    }
+
+    /** Adhan- und Iqamah-Kachel + Leiste „Losfahren bis …“ (für „Meine Moschee“ und „Nächste Moschee“). */
+    private fun favBody(pen: Pen, w: Int, y0: Float, fav: Fav, now: Long, frosted: Bitmap) {
+        val u = pen.u
+        var y = y0
         // Zwei Glas-Kacheln: Adhan und Iqamah
         val gap = 8f * u
         val pw = (w - 28f * u - gap) / 2f
