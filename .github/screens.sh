@@ -8,12 +8,59 @@ adb wait-for-device
 adb root; sleep 4; adb wait-for-device
 adb shell setprop persist.sys.timezone Europe/Vienna
 adb shell settings put system time_12_24 24
-adb install -r -g "$APK"
-for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS; do adb shell pm grant $PKG android.permission.$p || true; done
+# Handy auf Deutsch (Österreich) stellen, wie beim Nutzer
+adb shell setprop persist.sys.locale de-AT
+adb shell setprop ctl.restart zygote
+sleep 25; adb wait-for-device
+until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; do sleep 3; done
+sleep 8
 # Standort: Wien-Simmering
 adb emu geo fix 16.4300 48.1706
-# einmal starten (legt Ordner an), dann Einrichtung als erledigt eintragen
-adb shell am start -n $PKG/.MainActivity; sleep 6; adb shell am force-stop $PKG
+
+shot() { sleep "${2:-3}"; adb exec-out screencap -p > "shots/$1.png"; }
+# Auf einen Text am Bildschirm tippen (liest die Oberfläche aus; mehrere mögliche Texte mit | getrennt)
+tap_text() {
+  for i in 1 2 3 4 5; do
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+    adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
+    XY=$(python3 - "$1" <<'PY'
+import re, sys
+want = [w.lower() for w in sys.argv[1].split("|")]
+xml = open("/tmp/ui.xml", encoding="utf-8", errors="ignore").read()
+for m in re.finditer(r'<node [^>]*>', xml):
+    n = m.group(0)
+    t = (re.search(r' text="([^"]*)"', n) or [None, ""])[1] + " " + (re.search(r'content-desc="([^"]*)"', n) or [None, ""])[1]
+    t = t.replace("&#8217;", "’").lower()
+    if any(w in t for w in want):
+        b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
+        if b:
+            x1, y1, x2, y2 = map(int, b.groups())
+            print((x1 + x2) // 2, (y1 + y2) // 2)
+            break
+PY
+)
+    if [ -n "$XY" ]; then adb shell input tap $XY; return 0; fi
+    sleep 2
+  done
+  echo "Nicht gefunden: $1"; return 1
+}
+
+# ---------- Erster Start: Einrichtung Schritt für Schritt ----------
+adb install -r "$APK"
+adb shell am start -n $PKG/.MainActivity
+shot "start-0-willkommen" 8
+tap_text "Los geht"; shot "start-1-sprache" 3
+tap_text "Weiter"; shot "start-2-standort" 3
+tap_text "GPS"; sleep 3
+tap_text "Bei Nutzung|Während der|While using|Nur dieses Mal"; shot "start-2b-standort-gefunden" 8
+tap_text "Weiter"; shot "start-3-berechnung" 3
+tap_text "Weiter"; shot "start-4-mitteilungen" 3
+tap_text "Erlauben"; sleep 3
+tap_text "Zulassen|Allow"; shot "start-4b-erlaubt" 3
+tap_text "Weiter|Erlauben"; shot "start-5-fertig" 3
+tap_text "App öffnen|Öffnen"; shot "start-6-erster-blick" 10
+adb shell am force-stop $PKG
+for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS; do adb shell pm grant $PKG android.permission.$p || true; done
 cat > /tmp/p.xml <<'XML'
 <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
 <map>
@@ -32,7 +79,6 @@ adb shell chown $U:$U /data/data/$PKG/shared_prefs/einstellungen.xml
 adb shell chmod 660 /data/data/$PKG/shared_prefs/einstellungen.xml
 adb shell restorecon /data/data/$PKG/shared_prefs/einstellungen.xml || true
 
-shot() { sleep "${2:-3}"; adb exec-out screencap -p > "shots/$1.png"; }
 for mode in hell dunkel; do
   if [ "$mode" = dunkel ]; then adb shell cmd uimode night yes; else adb shell cmd uimode night no; fi
   sleep 2
