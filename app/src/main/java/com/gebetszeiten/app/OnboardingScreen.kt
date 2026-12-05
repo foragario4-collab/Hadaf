@@ -67,6 +67,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.PathParser
@@ -96,7 +97,7 @@ private fun PathIcon(path: String, color: Color, size: Dp, fill: Boolean = false
     val pth = remember(path) { PathParser().parsePathString(path).toPath() }
     Canvas(Modifier.size(size)) {
         val f = this.size.width / 24f
-        androidx.compose.ui.graphics.drawscope.scale(f, f, pivot = androidx.compose.ui.geometry.Offset.Zero) {
+        scale(f, f, pivot = androidx.compose.ui.geometry.Offset.Zero) {
             drawPath(pth, color, style = if (fill) Fill else Stroke(width = stroke, cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
     }
