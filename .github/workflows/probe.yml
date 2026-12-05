@@ -1,0 +1,20 @@
+name: probe
+on:
+  push:
+    branches: [ probe ]
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          K=JejYcMS7hsOsZTPDk2ZhKOAlW9IyQ6Px
+          B=$(date -u +%Y-%m-%dT00:00:00.000Z)
+          for s in ic-ebu-hanife stiftung-alrahma; do
+            echo "=== athany $s"
+            curl -s -m 20 -H "apikey: $K" -H "User-Agent: Mozilla/5.0" "https://api.masjidbox.com/1.0/masjidbox/landing/athany/$s?get=at&days=2&begin=$B" | head -c 2500; echo
+            echo "=== athany bare $s"
+            curl -s -m 20 -o /dev/null -w "%{http_code}\n" -H "apikey: $K" "https://api.masjidbox.com/1.0/masjidbox/landing/athany/$s"
+          done
+          echo "=== search"
+          curl -s -m 20 -H "apikey: $K" "https://api.masjidbox.com/1.0/masjidbox/landing/search?keyword=Buchengasse%2044" | head -c 1500; echo
+          curl -s -m 20 -H "apikey: $K" "https://api.masjidbox.com/1.0/masjidbox/landing/search?keyword=Ebu%20Hanife" | head -c 1500; echo
