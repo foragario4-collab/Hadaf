@@ -35,14 +35,18 @@ adb shell restorecon /data/data/$PKG/shared_prefs/einstellungen.xml || true
 shot() { sleep "${2:-3}"; adb exec-out screencap -p > "shots/$1.png"; }
 for mode in hell dunkel; do
   if [ "$mode" = dunkel ]; then adb shell cmd uimode night yes; else adb shell cmd uimode night no; fi
+  sleep 2
   adb shell am force-stop $PKG; sleep 1
+  adb shell am start -n $PKG/.MainActivity --ez openSettings true; shot "$mode-0-einstellungen-direkt" 6
+  adb shell input keyevent 4; sleep 1
   adb shell am start -n $PKG/.MainActivity --ei openTab 0; shot "$mode-1-heute" 10
   adb shell am start -n $PKG/.MainActivity --ei openTab 1; shot "$mode-2-qibla" 4
   adb shell am start -n $PKG/.MainActivity --ei openTab 2; shot "$mode-3-karte" 30
   adb shell input swipe 540 2050 540 500 500; shot "$mode-4-liste" 4
   adb shell input tap 540 1000; shot "$mode-5-moschee" 8
-  adb shell input swipe 540 1300 540 300 500; shot "$mode-6-moschee-voll" 4
+  adb shell input swipe 540 1560 540 250 600; shot "$mode-6-moschee-voll" 4
   adb shell input keyevent 4; sleep 2
+  adb shell dumpsys activity activities | grep -m3 -i "mResumedActivity\|topResumed" || true
   adb shell am start -n $PKG/.MainActivity --ez openSettings true; shot "$mode-7-einstellungen" 5
   adb shell input keyevent 4; sleep 1
 done
