@@ -318,7 +318,8 @@ fun BoxScope.MosqueBottomSheet(
         }
         var found = false
         for (m in near) {
-            if (hasTimes(m) || !Mosques.shouldAutoFind(ctx, m.id)) continue
+            // auch Moscheen mit Adhan, aber ohne Iqamah weiter suchen (z. B. nur die Kurzbeschreibung gelesen)
+            if (m.iqamah.isNotEmpty() || !Mosques.shouldAutoFind(ctx, m.id)) continue
             val withAddr = if (m.address.isBlank()) m.copy(address = addrs[m.id] ?: "") else m
             val d = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 try { Mosques.findTimes(withAddr) } catch (e: Exception) { null }

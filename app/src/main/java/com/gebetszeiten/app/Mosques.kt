@@ -640,6 +640,11 @@ object Mosques {
     }
 
     fun findTimes(m: Mosque): Draft? {
+        // Schon ein MasjidBox-/Mawaqit-Link vorhanden (z. B. früher nur Adhan gelesen) → direkt neu holen
+        m.url?.takeIf { it.contains("masjidbox", true) || it.contains("mawaqit", true) }?.let { u ->
+            val d = try { fetchDraft(u) } catch (e: Exception) { null }
+            if (d != null && d.iqamah.isNotEmpty()) return d
+        }
         // 0) Eigene Website der Moschee (aus OpenStreetMap) → verlinkte MasjidBox-/Mawaqit-Seite
         m.website?.let { w ->
             val link = timesLinkFromWebsite(w)
@@ -926,7 +931,8 @@ object Mosques {
     /** Automatische Zeitsuche höchstens einmal am Tag pro Moschee. */
     fun shouldAutoFind(ctx: Context, id: String): Boolean {
         val sp = ctx.getSharedPreferences("autosuche", Context.MODE_PRIVATE)
-        val today = java.time.LocalDate.now().toString()
+        // „#3“ = Stand der Suche: nach einer verbesserten Suche (jetzt mit MasjidBox) wird heute noch einmal gesucht
+        val today = java.time.LocalDate.now().toString() + "#3"
         if (sp.getString(id, "") == today) return false
         sp.edit().putString(id, today).apply()
         return true
