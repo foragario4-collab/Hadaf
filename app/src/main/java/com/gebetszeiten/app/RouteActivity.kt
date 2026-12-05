@@ -61,8 +61,14 @@ object Nav {
                 pkg == GMAPS -> add("google.navigation:q=$ll&mode=d")
                 pkg == WAZE -> add("https://waze.com/ul?ll=$ll&navigate=yes")
                 pkg == MAGIC -> add("magicearth://?drive_to&lat=${ll.substringBefore(',')}&lon=${ll.substringAfter(',')}&name=$label")
-                pkg in OSMAND -> add("google.navigation:q=$ll")
+                pkg in OSMAND -> {
+                    // OsmAnd: Navigation sofort starten (force=true)
+                    add("osmand.api://navigate?dest_lat=${ll.substringBefore(',')}&dest_lon=${ll.substringAfter(',')}&dest_name=$label&profile=car&force=true")
+                    add("google.navigation:q=$ll")
+                }
                 pkg in ORGANIC -> {
+                    // Organic Maps: ohne Startpunkt startet die Navigation vom aktuellen Standort, sobald die Route steht
+                    add("om://v2/nav?destination=$ll&mode=drive")
                     if (src != null) add("om://route?sll=$src&saddr=&dll=$ll&daddr=$label&type=vehicle")
                     add("google.navigation:q=$ll")
                 }

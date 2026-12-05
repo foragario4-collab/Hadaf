@@ -30,7 +30,10 @@ class BootReceiver : BroadcastReceiver() {
         Notifs.channels(ctx)
         Scheduler.reschedule(ctx)
         Updater.scheduleAuto(ctx)
-        if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) Updater.notifyUpdated(ctx)
+        if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
+            Updater.notifyUpdated(ctx)
+            Widgets.refreshStacks(ctx)
+        }
         // Moschee-Radar nach Neustart wieder aufnehmen (falls Android es erlaubt)
         if (Prefs.radar && hasLocPermission(ctx)) {
             if (!RadarService.start(ctx)) Prefs.radar = false

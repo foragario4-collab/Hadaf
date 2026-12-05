@@ -67,6 +67,17 @@ open class StackWidget(private val slim: Boolean) : AppWidgetProvider() {
     override fun onAppWidgetOptionsChanged(ctx: Context, mgr: AppWidgetManager, id: Int, opts: Bundle) {
         mgr.notifyAppWidgetViewDataChanged(intArrayOf(id), R.id.stack)
     }
+
+    override fun onReceive(ctx: Context, intent: Intent) {
+        if (intent.action == Widgets.ACTION_NEXT) {
+            val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 0)
+            val v = RemoteViews(ctx.packageName, R.layout.widget_stack)
+            v.showNext(R.id.stack)
+            AppWidgetManager.getInstance(ctx).partiallyUpdateAppWidget(id, v)
+            return
+        }
+        super.onReceive(ctx, intent)
+    }
 }
 class StackBigWidget : StackWidget(false)
 class StackSlimWidget : StackWidget(true)
@@ -174,6 +185,16 @@ object Widgets {
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
 
+    const val ACTION_NEXT = "com.gebetszeiten.app.STACK_NEXT"
+
+    /** Stapel komplett neu aufbauen (nach Update der App oder wenn sich ihr Inhalt ändert). */
+    fun refreshStacks(ctx: Context) {
+        val app = ctx.applicationContext
+        val m = AppWidgetManager.getInstance(app)
+        m.getAppWidgetIds(ComponentName(app, StackBigWidget::class.java)).forEach { pushStack(app, m, it, false) }
+        m.getAppWidgetIds(ComponentName(app, StackSlimWidget::class.java)).forEach { pushStack(app, m, it, true) }
+    }
+
     fun stackIds(ctx: Context, m: AppWidgetManager): IntArray =
         m.getAppWidgetIds(ComponentName(ctx, StackBigWidget::class.java)) + m.getAppWidgetIds(ComponentName(ctx, StackSlimWidget::class.java))
 
@@ -190,6 +211,12 @@ object Widgets {
             v.setEmptyView(R.id.stack, R.id.empty)
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
             v.setPendingIntentTemplate(R.id.stack, PendingIntent.getActivity(ctx, 5000 + id, Intent(ctx, RouteActivity::class.java), flags))
+            // Tipp auf die Punkte rechts: nächstes Widget im Stapel
+            val cls = if (slim) StackSlimWidget::class.java else StackBigWidget::class.java
+            v.setOnClickPendingIntent(R.id.next, PendingIntent.getBroadcast(ctx, 6000 + id,
+                Intent(ctx, cls).setAction(ACTION_NEXT).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+            v.setViewVisibility(R.id.next, if (Prefs.stackKinds(slim).size > 1) android.view.View.VISIBLE else android.view.View.GONE)
             mgr.updateAppWidget(id, v)
             mgr.notifyAppWidgetViewDataChanged(intArrayOf(id), R.id.stack)
         } catch (e: Throwable) {
@@ -202,7 +229,7 @@ object Widgets {
     }
 
     /** Ein Widget als Bild in Pixeln zeichnen; liefert Bild, Moschee-Daten und die Route-Tippfläche (in dp). */
-    internal fun paint(ctx: Context, kind: Int, wDp: Int, hDp: Int, cacheId: Int?, now: Long): Triple<android.graphics.Bitmap, WidgetPainter.Fav?, android.graphics.RectF?> {
+    internal fun paint(ctx: Context, kind: Int, wDp: Int, hDp: Int, cacheId: Int?, now: Long, dots: Pair<Int, Int>? = null): Triple<android.graphics.Bitmap, WidgetPainter.Fav?, android.graphics.RectF?> {
         val s = min(3f, ctx.resources.displayMetrics.density)
         val w = max(1, (wDp * s).toInt())
         val h = max(1, (hDp * s).toInt())
@@ -216,7 +243,7 @@ object Widgets {
         }
         val fav = dataFor(ctx, kind, now)
         synchronized(WidgetPainter) {
-            val bmp = WidgetPainter.draw(ctx, kind, base, s, now, fav)
+            val bmp = WidgetPainter.draw(ctx, kind, base, s, now, fav, dots)
             val hr = WidgetPainter.hit?.let { android.graphics.RectF(it.left / s, it.top / s, it.right / s, it.bottom / s) }
             return Triple(bmp, fav, if (fav?.lat != null) hr else null)
         }

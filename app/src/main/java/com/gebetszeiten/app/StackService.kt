@@ -29,9 +29,10 @@ class StackService : RemoteViewsService() {
             val mgr = AppWidgetManager.getInstance(ctx)
             val (wDp, hDp) = Widgets.sizeDp(mgr, id, if (slim) 11 else 10)
             val now = System.currentTimeMillis()
-            cards = Prefs.stackKinds(slim).mapNotNull { k ->
+            val kinds = Prefs.stackKinds(slim)
+            cards = kinds.mapIndexedNotNull { i, k ->
                 try {
-                    val (b, f, h) = Widgets.paint(ctx, k, wDp, hDp, null, now)
+                    val (b, f, h) = Widgets.paint(ctx, k, wDp, hDp, null, now, i to kinds.size)
                     Card(k, b, f, h)
                 } catch (e: Throwable) { null }
             }

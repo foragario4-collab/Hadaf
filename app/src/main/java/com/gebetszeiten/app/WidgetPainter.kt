@@ -230,17 +230,33 @@ internal object WidgetPainter {
      * Zeichnet ein Widget. kind: 1 Countdown, 2 Ring, 3 laufendes Gebet, 4 Gebetszeiten,
      * 5 Meine Moschee, 6 ganzer Tag, 7 Gebets-Band. w/h in Pixeln, s = Pixel pro dp.
      */
-    fun draw(ctx: Context, kind: Int, base: Base, s: Float, now: Long, fav: Fav?): Bitmap {
-        val w = base.sky.width
+    fun draw(ctx: Context, kind: Int, base: Base, s: Float, now: Long, fav: Fav?, dots: Pair<Int, Int>? = null): Bitmap {
+        val wFull = base.sky.width
         val h = base.sky.height
         val (dw, dh) = when (kind) { 1, 2 -> 170f to 170f; 3, 7, 9 -> 360f to 80f; 6 -> 360f to 380f; 8 -> 360f to 190f; else -> 360f to 170f }
-        val k = min(w / (dw * s), h / (dh * s)).coerceIn(0.78f, 1.12f)
+        val k = min(wFull / (dw * s), h / (dh * s)).coerceIn(0.78f, 1.12f)
         val u = s * k
-        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val out = Bitmap.createBitmap(wFull, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(out)
-        c.clipPath(rr(RectF(0f, 0f, w.toFloat(), h.toFloat()), 26f * u))
+        c.clipPath(rr(RectF(0f, 0f, wFull.toFloat(), h.toFloat()), 26f * u))
         c.drawBitmap(base.sky, 0f, 0f, null)
         val pen = Pen(ctx, c, u)
+        // Im Stapel: rechts eine schmale Leiste mit Punkten (welches Widget gerade zu sehen ist)
+        val strip = if (dots != null && dots.second > 1) 20f * u else 0f
+        val w = (wFull - strip).toInt()
+        if (dots != null && dots.second > 1) {
+            val dw2 = 6f * u; val gap = 6f * u; val on = 16f * u
+            val total = on + (dots.second - 1) * (dw2 + gap)
+            var y = (h - total) / 2f
+            val cx = wFull - 13f * u
+            val p = Paint(Paint.ANTI_ALIAS_FLAG)
+            for (i in 0 until dots.second) {
+                val hh = if (i == dots.first) on else dw2
+                p.color = if (i == dots.first) WHITE else 0x59FFFFFF
+                pen.c.drawRoundRect(RectF(cx - dw2 / 2f, y, cx + dw2 / 2f, y + hh), dw2 / 2f, dw2 / 2f, p)
+                y += hh + gap
+            }
+        }
         val chn = chain(now)
         hit = null
         when (kind) {
