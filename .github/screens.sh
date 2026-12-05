@@ -101,4 +101,8 @@ for mode in hell dunkel; do
   adb shell am start -n $PKG/.MainActivity --ez openSettings true; shot "$mode-7-einstellungen" 5
   adb shell input keyevent 4; sleep 1
 done
+# Widgets (interne Vorschau-Seite, Root nötig): erst die Karte laden lassen, damit Moscheen da sind
+adb shell am start -n $PKG/.MainActivity --ei openTab 2; sleep 25
+adb shell am start -n $PKG/.WidgetPreviewActivity --es kinds "8,5,4"; shot "widgets-1" 8
+adb shell am start -n $PKG/.WidgetPreviewActivity --es kinds "1,2,3,7"; shot "widgets-2" 8
 ls -la shots

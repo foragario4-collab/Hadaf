@@ -225,6 +225,17 @@ object Widgets {
         }
     }
 
+    /** Widget als Bild in fester Größe (für die interne Vorschau-Seite der automatischen Screenshots). */
+    fun render(ctx: Context, kind: Int, wDp: Int, hDp: Int): android.graphics.Bitmap {
+        val now = System.currentTimeMillis()
+        val s = min(3f, ctx.resources.displayMetrics.density)
+        val w = max(1, (wDp * s).toInt())
+        val h = max(1, (hDp * s).toInt())
+        val u = s * min(w / (170f * s), h / (170f * s)).coerceIn(0.78f, 1.12f)
+        val base = WidgetPainter.base(ctx, w, h, u, now, "preview-$kind-$w-$h")
+        return WidgetPainter.draw(ctx, kind, base, s, now, when (kind) { 5 -> favData(ctx, now); 8 -> nearData(ctx, now); else -> null })
+    }
+
     /** Vorlese-Text für Bedienungshilfen (das Widget ist ein Bild). */
     private fun describe(kind: Int, now: Long): String {
         val c = WidgetPainter.chain(now)

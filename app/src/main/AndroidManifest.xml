@@ -117,6 +117,8 @@
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_w5_info" />
         </receiver>
 
+        <activity android:name=".WidgetPreviewActivity" android:exported="false" />
+
         <receiver android:name=".NearWidget" android:exported="true" android:label="Nächste Moschee">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
