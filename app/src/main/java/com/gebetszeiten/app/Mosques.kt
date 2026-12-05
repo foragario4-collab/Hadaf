@@ -682,12 +682,13 @@ object Mosques {
      * [browser] = true: wie ein normaler Browser auftreten (für MasjidBox/Mawaqit-Seiten,
      * die App-Anfragen sonst blocken). Für OpenStreetMap-Dienste die eigene Kennung (deren Regeln).
      */
-    private fun httpGet(url: String, browser: Boolean = false): String {
+    private fun httpGet(url: String, browser: Boolean = false, headers: Map<String, String> = emptyMap()): String {
         val conn = URL(url).openConnection() as HttpURLConnection
         conn.connectTimeout = 20_000
         conn.readTimeout = 30_000
         conn.instanceFollowRedirects = true
         conn.setRequestProperty("User-Agent", if (browser) BROWSER_UA else UA)
+        headers.forEach { (k, v) -> conn.setRequestProperty(k, v) }
         conn.setRequestProperty("Accept-Language", "de-AT,de;q=0.9,en;q=0.8")
         if (browser) conn.setRequestProperty("Accept", "text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8")
         val code = conn.responseCode
@@ -1141,12 +1142,107 @@ object Mosques {
     )
 
     /** Lädt eine MasjidBox- oder Mawaqit-Seite und liest Name, Adresse, Position und Zeiten. */
+    /** Öffentlicher Schlüssel, den MasjidBox in seiner eigenen Webseite mitliefert (auch von anderen Gebetszeiten-Apps genutzt). */
+    private const val MB_KEY = "JejYcMS7hsOsZTPDk2ZhKOAlW9IyQ6Px"
+
+    /**
+     * Zeiten direkt von der MasjidBox-Schnittstelle (Adhan + Iqamah) – die Webseite baut sie erst im Browser auf.
+     * Gibt null zurück, wenn es nicht klappt; dann wird wie bisher die Seite gelesen.
+     */
+    private fun masjidboxApi(slug: String, ref: Map<String, String>): Draft? {
+        val zone = java.time.ZoneId.systemDefault()
+        val today = java.time.LocalDate.now(zone)
+        val begin = today.atStartOfDay(zone).toOffsetDateTime().toString()
+        val base = "https://api.masjidbox.com/1.0/masjidbox/landing/athany/" + java.net.URLEncoder.encode(slug, "UTF-8")
+        val hdr = mapOf("apikey" to MB_KEY, "Accept" to "application/json")
+        val txt = try {
+            httpGet("$base?get=at&days=3&begin=" + java.net.URLEncoder.encode(begin, "UTF-8"), browser = true, headers = hdr)
+        } catch (e: Exception) {
+            try { httpGet(base, browser = true, headers = hdr) } catch (e2: Exception) { return null }
+        }
+        val o = try { JSONObject(txt) } catch (e: Exception) { return null }
+        val tt = o.optJSONArray("timetable") ?: return null
+        fun dayOf(d: JSONObject): java.time.LocalDate? {
+            val ds = d.optString("date")
+            return try {
+                java.time.OffsetDateTime.parse(ds).atZoneSameInstant(zone).toLocalDate()
+            } catch (e: Exception) {
+                try { java.time.LocalDate.parse(ds.take(10)) } catch (e2: Exception) { null }
+            }
+        }
+        var day: JSONObject? = null
+        for (i in 0 until tt.length()) {
+            val d = tt.optJSONObject(i) ?: continue
+            if (dayOf(d) == today) { day = d; break }
+        }
+        val dd: JSONObject = day ?: tt.optJSONObject(0) ?: return null
+        // Zeitangaben: ISO mit Zeitzone. Normal in Ortszeit umrechnen; passt nur die „wörtliche“ Uhrzeit zur Seite, die nehmen.
+        fun hm(s: String?, local: Boolean): String? {
+            if (s.isNullOrBlank()) return null
+            return try {
+                val odt = java.time.OffsetDateTime.parse(s)
+                val lt = if (local) odt.atZoneSameInstant(zone).toLocalTime() else odt.toLocalTime()
+                "%02d:%02d".format(lt.hour, lt.minute)
+            } catch (e: Exception) {
+                Regex("^(\\d{1,2}):(\\d{2})").find(s.trim())?.let { "%02d:%s".format(it.groupValues[1].toInt(), it.groupValues[2]) }
+            }
+        }
+        val keys = listOf("fajr" to "FAJR", "dhuhr" to "DHUHR", "asr" to "ASR", "maghrib" to "MAGHRIB", "isha" to "ISHA")
+        fun build(local: Boolean): Pair<Map<String, String>, Map<String, String>> {
+            val ad = LinkedHashMap<String, String>()
+            val iq = LinkedHashMap<String, String>()
+            val iqo = dd.optJSONObject("iqamah")
+            for ((k, key) in keys) {
+                hm(dd.optString(k, ""), local)?.let { ad[key] = it }
+                hm(iqo?.optString(k, ""), local)?.let { iq[key] = it }
+            }
+            // Freitagsgebet: Feldname je nach Moschee unterschiedlich (jumuah, jumua, jumuah1 …)
+            fun jum(obj: JSONObject?): String? {
+                if (obj == null) return null
+                val it = obj.keys()
+                while (it.hasNext()) {
+                    val k = it.next()
+                    if (k.contains("jum", true)) {
+                        val v = obj.opt(k)
+                        val s2 = when (v) { is String -> v; is JSONArray -> v.optString(0); else -> null }
+                        hm(s2, local)?.let { return it }
+                    }
+                }
+                return null
+            }
+            jum(dd)?.let { ad["JUMUAH"] = it }
+            jum(iqo)?.let { iq["JUMUAH"] = it }
+            return ad to iq
+        }
+        val a = build(true)
+        val b = build(false)
+        val pick = if (ref["FAJR"] != null && b.first["FAJR"] == ref["FAJR"] && a.first["FAJR"] != ref["FAJR"]) b else a
+        if (pick.first.size < 3) return null
+        val addr = o.opt("address").let { if (it is String) it else (it as? JSONObject)?.optString("formatted") ?: "" }
+        lastFetchInfo = "OK, MasjidBox-Daten, Iqamah: ${pick.second.size}"
+        return Draft(o.optString("name"), addr, null, null, "MasjidBox", "", pick.first, pick.second)
+    }
+
     fun fetchDraft(url: String): Draft {
         if (!isWebLink(url.trim().let { if (it.startsWith("http")) it else "https://$it" })) {
             lastFetchInfo = "kein gültiger Link"
             throw IllegalArgumentException("kein gültiger Link")
         }
         val u0 = url.trim().let { if (it.startsWith("http")) it else "https://$it" }
+        // MasjidBox: Zeiten samt Iqamah direkt von der Schnittstelle holen
+        Regex("(?i)^https?://(?:www\\.)?masjidbox\\.com/[a-z\\-]+/([^/?#]+)").find(u0)?.groupValues?.get(1)?.let { slug ->
+            // Vergleich mit den Adhan-Zeiten aus der Kurzbeschreibung der Seite (richtige Zeitzone wählen)
+            val ref = try {
+                val pg = httpGet(u0, browser = true)
+                Regex("(?is)<meta[^>]+(?:name|property)=[\"'](?:og:)?description[\"'][^>]*content=[\"'](.*?)[\"']").find(pg)
+                    ?.groupValues?.get(1)?.let { parseTimes(decode(it).replace('·', ' ')).first } ?: emptyMap()
+            } catch (e: Exception) {
+                emptyMap()
+            }
+            masjidboxApi(slug, ref)?.let { d ->
+                if (d.iqamah.isNotEmpty()) return d.copy(url = u0, name = d.name.ifBlank { nameFromUrl(u0) })
+            }
+        }
         // MasjidBox gibt es in vielen Sprachen (/gebetszeiten/, /bon-tider/, /awqat-salat/ …) – immer die englische
         // Seite laden, deren Aufbau („Fajr 5:54 Iqamah 6:39“) sicher erkannt wird
         val en = Regex("(?i)^(https?://(?:www\\.)?masjidbox\\.com)/[a-z\\-]+/([^/?#]+).*$").find(u0)
