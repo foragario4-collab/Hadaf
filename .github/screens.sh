@@ -108,6 +108,7 @@ adb shell am start -n $PKG/.WidgetPreviewActivity --es kinds "1,2,3,7"; shot "wi
 adb shell am start -n $PKG/.WidgetPreviewActivity --es kinds "8,9,3" --ez stack true; shot "widgets-3" 8
 adb shell appwidget grantbind --package $PKG --user 0 || true
 adb shell am start -n $PKG/.WidgetPreviewActivity --ez host true; shot "widgets-host" 15
+adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb pull /sdcard/u.xml shots/host-ui.xml >/dev/null 2>&1 || true
 adb shell input tap 905 520; shot "widgets-host2" 3
-adb logcat -d -v brief 2>/dev/null | grep -iE "AppWidget|RemoteViews|InflateException|Caused by|Exception" | tail -120 > shots/widget-log.txt || true
+adb logcat -d -v brief 2>/dev/null | grep -iE "HadafW|AppWidget|RemoteViews|InflateException|Caused by|Exception|PendingIntent|BroadcastQueue" | tail -120 > shots/widget-log.txt || true
 ls -la shots

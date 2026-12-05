@@ -71,6 +71,7 @@ open class StackWidget(private val slim: Boolean) : AppWidgetProvider() {
     override fun onReceive(ctx: Context, intent: Intent) {
         if (intent.action == Widgets.ACTION_NEXT) {
             val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 0)
+            android.util.Log.i("HadafW", "next $id")
             val v = RemoteViews(ctx.packageName, R.layout.widget_stack)
             v.showNext(R.id.stack)
             AppWidgetManager.getInstance(ctx).partiallyUpdateAppWidget(id, v)
