@@ -456,6 +456,14 @@ fun SettingsScreen(v: Int, onBack: () -> Unit = {}) {
                                 }
                             }
                         }
+                        // Automatisch aktualisieren (im Hintergrund, alle 6 Stunden geprüft)
+                        Section("", footer = t("auto_update_foot")) {
+                            ToggleRow(t("auto_update"), Prefs.autoUpdate, first = true, sub = t("auto_update_sub")) {
+                                Prefs.autoUpdate = it
+                                Updater.scheduleAuto(ctx)
+                                if (it && !Updater.canInstall(ctx)) Updater.openInstallPermission(ctx)
+                            }
+                        }
                     }
                     "diag" -> {
                         // ---------- Diagnose ----------

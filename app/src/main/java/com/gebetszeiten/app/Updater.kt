@@ -99,6 +99,67 @@ object Updater {
         }
     }
 
+    private const val JOB_ID = 4712
+
+    /** Alle 6 Stunden im Hintergrund nach einer neuen Version schauen (nur mit Internet). */
+    fun scheduleAuto(ctx: Context) {
+        val js = ctx.getSystemService(android.app.job.JobScheduler::class.java) ?: return
+        if (!Prefs.autoUpdate) { js.cancel(JOB_ID); return }
+        if (js.getPendingJob(JOB_ID) != null) return
+        val job = android.app.job.JobInfo.Builder(JOB_ID, android.content.ComponentName(ctx, AutoUpdateJob::class.java))
+            .setRequiredNetworkType(android.app.job.JobInfo.NETWORK_TYPE_ANY)
+            .setPeriodic(6 * 3600_000L)
+            .build()
+        try { js.schedule(job) } catch (e: Exception) { }
+    }
+
+    /** Neue Version gefunden: installieren (still, wenn Android es erlaubt), sonst Hinweis zeigen. */
+    fun autoInstall(ctx: Context, done: () -> Unit) {
+        val app = ctx.applicationContext
+        check { rel, _ ->
+            if (rel == null || !isNewer(rel) || currentBuild <= 0) { done(); return@check }
+            if (!Prefs.autoUpdate || !canInstall(app)) { notifyNew(app, rel); done(); return@check }
+            app.getSharedPreferences("update", Context.MODE_PRIVATE).edit().putInt("autoBuild", rel.build).apply()
+            install(app, rel, { }) { err ->
+                if (err != null) notifyNew(app, rel)
+                done()
+            }
+        }
+    }
+
+    /** Nach einem Update: kurz Bescheid geben, auf welche Version aktualisiert wurde. */
+    fun notifyUpdated(ctx: Context) {
+        val sp = ctx.getSharedPreferences("update", Context.MODE_PRIVATE)
+        val b = sp.getInt("autoBuild", 0)
+        if (b <= 0 || b != currentBuild) return
+        sp.edit().remove("autoBuild").apply()
+        val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
+        nm.createNotificationChannel(NotificationChannel(CH_UPDATE, t("ch_update"), NotificationManager.IMPORTANCE_DEFAULT))
+        val verName = try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "" } catch (e: Exception) { "" }
+        val n = Notification.Builder(ctx, CH_UPDATE)
+            .setSmallIcon(R.drawable.ic_live_dot)
+            .setContentTitle(t("n_updated", verName))
+            .setAutoCancel(true)
+            .setTimeoutAfter(6 * 3600_000L)
+            .build()
+        try { nm.notify(NOTIF_ID, n) } catch (e: SecurityException) { }
+    }
+
+    /** Android will doch eine Bestätigung (z. B. beim ersten Mal): Mitteilung zum Antippen. */
+    fun notifyConfirm(ctx: Context, confirm: Intent) {
+        val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
+        nm.createNotificationChannel(NotificationChannel(CH_UPDATE, t("ch_update"), NotificationManager.IMPORTANCE_DEFAULT))
+        val pi = PendingIntent.getActivity(ctx, 32, confirm, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val n = Notification.Builder(ctx, CH_UPDATE)
+            .setSmallIcon(R.drawable.ic_live_dot)
+            .setContentTitle(t("n_update_ready"))
+            .setContentText(t("n_update_ready_sub"))
+            .setContentIntent(pi)
+            .setAutoCancel(true)
+            .build()
+        try { nm.notify(NOTIF_ID, n) } catch (e: SecurityException) { }
+    }
+
     private fun notifyNew(ctx: Context, rel: Release) {
         val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
         nm.createNotificationChannel(NotificationChannel(CH_UPDATE, t("ch_update"), NotificationManager.IMPORTANCE_DEFAULT))
@@ -140,6 +201,9 @@ object Updater {
                 val pi = app.packageManager.packageInstaller
                 val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
                 params.setAppPackageName(app.packageName)
+                // Ohne Rückfrage installieren, sobald die App selbst ihr Installer ist (ab dem ersten Update aus der App)
+                if (Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+                if (Build.VERSION.SDK_INT >= 34) params.setRequestUpdateOwnership(true)
                 val sid = pi.createSession(params)
                 val session = pi.openSession(sid)
                 try {
@@ -200,7 +264,11 @@ class UpdateReceiver : BroadcastReceiver() {
                     intent.getParcelableExtra(Intent.EXTRA_INTENT)
                 }
                 confirm?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                try { if (confirm != null) ctx.startActivity(confirm) } catch (e: Exception) { }
+                // im Hintergrund darf Android kein Fenster öffnen → zusätzlich eine Mitteilung zum Antippen
+                if (confirm != null) {
+                    try { ctx.startActivity(confirm) } catch (e: Exception) { }
+                    Updater.notifyConfirm(ctx, confirm)
+                }
             }
             PackageInstaller.STATUS_SUCCESS -> { }
             else -> {
@@ -208,4 +276,16 @@ class UpdateReceiver : BroadcastReceiver() {
             }
         }
     }
+}
+
+/** Hintergrund-Prüfung auf neue Versionen (alle 6 Stunden, durch Android geplant). */
+class AutoUpdateJob : android.app.job.JobService() {
+    override fun onStartJob(params: android.app.job.JobParameters?): Boolean {
+        Prefs.init(this)
+        if (!Prefs.autoUpdate) return false
+        Updater.autoInstall(this) { jobFinished(params, false) }
+        return true
+    }
+
+    override fun onStopJob(params: android.app.job.JobParameters?): Boolean = true
 }

@@ -84,6 +84,11 @@ object Prefs {
     fun mode(k: Kind): Int = sp.getInt("mode_${k.name}", if (k.prayer) 1 else 0)
     fun setMode(k: Kind, v: Int) = edit { putInt("mode_${k.name}", v) }
 
+    /** Neue Versionen automatisch im Hintergrund installieren */
+    var autoUpdate: Boolean
+        get() = sp.getBoolean("autoUpdate", true)
+        set(v) = edit { putBoolean("autoUpdate", v) }
+
     /** „Meine Moschee“-Karte auf „Heute“ zeigen */
     var showFav: Boolean
         get() = sp.getBoolean("showFav", true)
