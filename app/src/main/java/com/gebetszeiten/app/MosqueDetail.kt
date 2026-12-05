@@ -431,7 +431,11 @@ internal fun MosqueDetailNew(
                 when {
                     res == null -> info = t("page_failed") + Mosques.friendlyInfo()
                     res.adhan.isEmpty() && res.iqamah.isEmpty() -> info = t("no_times_found")
-                    else -> preview = res
+                    else -> {
+                        preview = res
+                        // Adhan da, Iqamah nicht: deutlich sagen statt still nur halbe Zeiten zu übernehmen
+                        if (res.iqamah.isEmpty()) info = t("iq_missing")
+                    }
                 }
             }
         }.start()

@@ -577,7 +577,7 @@ object Mosques {
         if (web.contains("masjidbox.com", true) || web.contains("mawaqit.net", true)) return web
         return try {
             val html = httpGet(web, browser = true)
-            Regex("(?i)https?://(?:www\\.)?(?:masjidbox\\.com/(?:gebetszeiten|prayer-times)/[a-z0-9%_\\-]+|mawaqit\\.net/[a-z]{2}/(?:m/)?[a-z0-9%_\\-]+)")
+            Regex("(?i)https?://(?:www\\.)?(?:masjidbox\\.com/[a-z\\-]+/[a-z0-9%_\\-]+|mawaqit\\.net/[a-z]{2}/(?:m/)?[a-z0-9%_\\-]+)")
                 .find(html)?.value
         } catch (e: Exception) {
             null
@@ -1205,8 +1205,15 @@ object Mosques {
         val iq = LinkedHashMap(i2).apply { putAll(i1) }
         // Fehlt die Iqamah (oder alles), Seite wie ein Browser laden – viele Seiten bauen die Zeiten erst dort auf
         if (iq.isEmpty() || adhan.size < 3) {
-            WebText.render(u)?.let { txt ->
-                val (a5, i5) = parseTimes(txt)
+            WebText.render(u)?.let { both ->
+                // vorne der sichtbare Text, dahinter das fertige HTML: beides auswerten
+                val vis = both.substringBefore("\n<hr>\n").replace(Regex("\\s+"), " ")
+                val dom = both.substringAfter("\n<hr>\n", "")
+                val (av, iv) = parseTimes(vis)
+                val (ad, idm) = if (dom.isNotEmpty()) parseTimes(strip(dom)) else (emptyMap<String, String>() to emptyMap<String, String>())
+                val (aj, ij) = if (dom.isNotEmpty()) jsonTimes(dom) else (emptyMap<String, String>() to emptyMap<String, String>())
+                val a5 = LinkedHashMap(aj).apply { putAll(ad); putAll(av) }
+                val i5 = LinkedHashMap(ij).apply { putAll(idm); putAll(iv) }
                 if (a5.size >= 3) adhan.putAll(a5)
                 i5.forEach { (k, v) -> iq[k] = v }
                 if (a5.isNotEmpty() || i5.isNotEmpty()) lastFetchInfo += ", Browser-Text"

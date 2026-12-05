@@ -30,20 +30,29 @@ object WebText {
             try {
                 val w = WebView(ctx)
                 view = w
+                // Ohne Fenster legt Android die Seite sonst nicht an (dann fehlt der sichtbare Text): feste Größe geben
+                w.measure(
+                    android.view.View.MeasureSpec.makeMeasureSpec(1080, android.view.View.MeasureSpec.EXACTLY),
+                    android.view.View.MeasureSpec.makeMeasureSpec(2400, android.view.View.MeasureSpec.EXACTLY)
+                )
+                w.layout(0, 0, 1080, 2400)
                 w.settings.javaScriptEnabled = true
                 w.settings.domStorageEnabled = true
                 w.settings.blockNetworkImage = true
                 var asked = false
                 fun read(attempt: Int) {
                     // Text holen; ist noch keine Uhrzeit drin, kurz warten und noch einmal (Seite lädt nach)
-                    w.evaluateJavascript("(function(){return document.body ? document.body.innerText : ''})()") { raw ->
+                    // sichtbarer Text + fertig aufgebautes HTML (Text allein fehlt, wenn nichts angezeigt wird)
+                    w.evaluateJavascript("(function(){var b=document.body;if(!b)return '';return (b.innerText||'')+'\\n<hr>\\n'+document.documentElement.outerHTML})()") { raw ->
                         val txt = try {
                             org.json.JSONArray("[$raw]").optString(0)
                         } catch (e: Exception) {
                             null
                         }
-                        val hasTime = txt != null && Regex("\\d{1,2}[:h.]\\d{2}").containsMatchIn(txt)
-                        if ((hasTime && attempt >= 1) || attempt >= 5) {
+                        // fertig, sobald mehrere Uhrzeiten da sind (und bei Iqamah-Seiten auch das Wort) – sonst bis ~10 s warten
+                        val times = if (txt == null) 0 else Regex("\\d{1,2}[:h.]\\d{2}").findAll(txt).count()
+                        val hasIq = txt != null && txt.contains("iqam", true)
+                        if ((times >= 4 && (hasIq || attempt >= 3)) || attempt >= 8) {
                             result = txt
                             latch.countDown()
                         } else {
@@ -74,6 +83,6 @@ object WebText {
             } catch (e: Throwable) {
             }
         }
-        return result?.replace(Regex("\\s+"), " ")?.trim()
+        return result
     }
 }
