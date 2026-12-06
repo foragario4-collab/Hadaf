@@ -334,9 +334,11 @@ object Widgets {
         val g = stackGeom(mgr, id, slim)
         val now = System.currentTimeMillis()
         val kinds = Prefs.stackKinds(slim)
+        // Karten in voller Bildschirmschärfe zeichnen: der Kartenstapel richtet sich nach der Bildgröße –
+        // ein kleineres Bild verschiebt die Karten (dann schauen die dahinter wieder heraus).
         val cards = kinds.mapIndexedNotNull { i, k ->
             try {
-                val (bmp, fav, hit) = paint(ctx, k, g[2].toInt(), g[3].toInt(), null, now, i to kinds.size, square = Build.VERSION.SDK_INT >= 31, maxScale = 2.5f)
+                val (bmp, fav, hit) = paint(ctx, k, g[2].toInt(), g[3].toInt(), null, now, i to kinds.size, square = Build.VERSION.SDK_INT >= 31, maxScale = 4f)
                 val v = RemoteViews(ctx.packageName, R.layout.widget_stack_item)
                 v.setImageViewBitmap(R.id.item_img, bmp)
                 v.setContentDescription(R.id.item_img, describe(k, now))
