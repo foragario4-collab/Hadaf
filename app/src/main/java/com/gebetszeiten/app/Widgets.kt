@@ -194,6 +194,10 @@ object Widgets {
 
     /** Androids Kartenstapel: Karten sind 90 % groß, die vordere ist um 10 % nach unten verschoben. */
     const val STACK_SHIFT = 0.1f
+    /** Rahmen, den der Kartenstapel um jede Karte lässt (dp) */
+    const val STACK_FRAME = 4f
+    /** Reserve, damit an den Rändern sicher nichts von den Karten dahinter durchblitzt (dp) */
+    const val STACK_BLEED = 1.5f
 
     /**
      * Maße für den Stapel in dp: [Breite, Höhe] des Kartenstapels und [Breite, Höhe] der vorderen Karte.
@@ -202,9 +206,11 @@ object Widgets {
     fun stackGeom(mgr: AppWidgetManager, id: Int, slim: Boolean): FloatArray {
         val (w, h) = sizeDp(mgr, id, if (slim) 11 else 10)
         if (Build.VERSION.SDK_INT < 31) return floatArrayOf(w.toFloat(), h.toFloat(), w * 0.9f, h * 0.9f)
-        val sw = w / (1f - STACK_SHIFT) + 4f
-        val sh = h / (1f - STACK_SHIFT) + 4f
-        return floatArrayOf(sw, sh, sw * (1f - STACK_SHIFT), sh * (1f - STACK_SHIFT))
+        val cw = w + 2f * STACK_BLEED
+        val ch = h + 2f * STACK_BLEED
+        val sw = (cw + 2f * STACK_FRAME) / (1f - STACK_SHIFT)
+        val sh = (ch + 2f * STACK_FRAME) / (1f - STACK_SHIFT)
+        return floatArrayOf(sw, sh, cw, ch)
     }
 
     /** Stapel komplett neu aufbauen (nach Update der App oder wenn sich ihr Inhalt ändert). */
@@ -238,7 +244,8 @@ object Widgets {
                 val dip = android.util.TypedValue.COMPLEX_UNIT_DIP
                 v.setViewLayoutWidth(R.id.stack, g[0], dip)
                 v.setViewLayoutHeight(R.id.stack, g[1], dip)
-                v.setViewLayoutMargin(R.id.stack, RemoteViews.MARGIN_TOP, -STACK_SHIFT * g[1], dip)
+                v.setViewLayoutMargin(R.id.stack, RemoteViews.MARGIN_LEFT, -(STACK_FRAME + STACK_BLEED), dip)
+                v.setViewLayoutMargin(R.id.stack, RemoteViews.MARGIN_TOP, -(STACK_FRAME + STACK_SHIFT * g[1] + STACK_BLEED), dip)
             }
             mgr.updateAppWidget(id, v)
             mgr.notifyAppWidgetViewDataChanged(intArrayOf(id), R.id.stack)

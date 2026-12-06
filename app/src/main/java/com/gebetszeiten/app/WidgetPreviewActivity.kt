@@ -72,6 +72,7 @@ class WidgetPreviewActivity : Activity() {
             o.putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, hDp)
             mgr.updateAppWidgetOptions(id, o)
             val v = h.createView(this, id, info)
+            v.setPadding(0, 0, 0, 0)   // wie der Startbildschirm ab Android 12: kein Rand um das Widget
             val lp = LinearLayout.LayoutParams((wDp * d).toInt(), (hDp * d).toInt())
             lp.bottomMargin = (14 * d).toInt()
             col.addView(v, lp)
