@@ -1,0 +1,120 @@
+E/ConnectivityService( 2374): Exception in networkAddRouteParcel for gateway: android.os.ServiceSpecificException: Machine is not on the network (code 64)
+W/BestClock( 2374): java.time.DateTimeException: Missing network time fix
+W/BestClock( 2374): java.time.DateTimeException: Missing network time fix
+D/SystemServerTimingAsync( 2374): ssm.onUnlockingUser-0_com.android.server.appwidget.AppWidgetService
+V/SystemServerTimingAsync( 2374): ssm.onUnlockingUser-0_com.android.server.appwidget.AppWidgetService took to complete: 0ms
+W/BestClock( 2374): java.time.DateTimeException: Missing network time fix
+W/BestClock( 2374): java.time.DateTimeException: Missing network time fix
+W/BestClock( 2374): java.time.DateTimeException: Missing network time fix
+W/BestClock( 2374): java.time.DateTimeException: Missing network time fix
+W/BestClock( 2374): java.time.DateTimeException: Missing network time fix
+W/BestClock( 2374): java.time.DateTimeException: Missing network time fix
+W/BestClock( 2374): java.time.DateTimeException: Missing network time fix
+W/BestClock( 2374): java.time.DateTimeException: Missing network time fix
+W/BestClock( 2374): java.time.DateTimeException: Missing network time fix
+W/BestClock( 2374): java.time.DateTimeException: Missing network time fix
+I/AppWidgetServiceImpl( 2374): Widget update scheduled on unlock AppWidgetId{2:Host{HostId{user:0, app:10112, hostId:1026, pkg:com.android.launcher3}}:Provider{ProviderId{user:0, app:10106, cmp:ComponentInfo{com.android.quicksearchbox/com.android.quicksearchbox.SearchWidgetProvider}}}}
+W/BestClock( 2374): java.time.DateTimeException: Missing network time fix
+I/AppWidgetServiceImpl( 2374): Processing of handleUserUnlocked u0 took 3 ms
+W/BestClock( 2374): java.time.DateTimeException: Missing network time fix
+W/BestClock( 2374): java.time.DateTimeException: Missing network time fix
+W/BestClock( 2374): java.time.DateTimeException: Missing network time fix
+W/BestClock( 2374): java.time.DateTimeException: Missing network time fix
+D/SystemServerTimingAsync( 2374): ssm.onUnlockedUser-0_com.android.server.appwidget.AppWidgetService
+V/SystemServerTimingAsync( 2374): ssm.onUnlockedUser-0_com.android.server.appwidget.AppWidgetService took to complete: 0ms
+W/BestClock( 2374): java.time.DateTimeException: Missing network time fix
+W/BestClock( 2374): java.time.DateTimeException: Missing network time fix
+W/BestClock( 2374): java.time.DateTimeException: Missing network time fix
+W/BestClock( 2374): java.time.DateTimeException: Missing network time fix
+W/BestClock( 2374): java.time.DateTimeException: Missing network time fix
+W/BestClock( 2374): java.time.DateTimeException: Missing network time fix
+W/BestClock( 2374): java.time.DateTimeException: Missing network time fix
+W/BestClock( 2374): java.time.DateTimeException: Missing network time fix
+W/BestClock( 2374): java.time.DateTimeException: Missing network time fix
+W/BestClock( 2374): java.time.DateTimeException: Missing network time fix
+W/BestClock( 2374): java.time.DateTimeException: Missing network time fix
+W/BestClock( 2374): java.time.DateTimeException: Missing network time fix
+W/BestClock( 2374): java.time.DateTimeException: Missing network time fix
+W/Telephony( 2736): registerMmTelCapabilityCallback: registration failed, no ImsService available. Exception: code: 1
+W/Telephony( 2736): registerImsRegistrationCallback: registration failed, no ImsService available. Exception: code: 1
+E/SystemServiceRegistry( 2646): android.os.ServiceManager$ServiceNotFoundException: No service published for: ethernet
+W/Telephony( 2736): registerMmTelCapabilityCallback: registration failed, no ImsService available. Exception: code: 1
+W/Telephony( 2736): registerMmTelCapabilityCallback: registration failed, no ImsService available. Exception: code: 1
+I/AppWidgetServiceImpl( 2374): Widget update received AppWidgetId{2:Host{HostId{user:0, app:10112, hostId:1026, pkg:com.android.launcher3}}:Provider{ProviderId{user:0, app:10106, cmp:ComponentInfo{com.android.quicksearchbox/com.android.quicksearchbox.SearchWidgetProvider}}}}
+I/BroadcastQueue( 2374): BOOT_COMPLETED_BROADCAST_COMPLETION_LATENCY_REPORTED action:android.intent.action.LOCKED_BOOT_COMPLETED dispatchLatency:0 completeLatency:1048 dispatchRealLatency:0 completeRealLatency:1048 receiversSize:4 userId:0 userType:android.os.usertype.full.SYSTEM
+E/AggregateFuture( 3342): java.lang.IllegalStateException: Setup parameters does not exist!
+E/TaskWorkerFactory( 3342): java.lang.NoSuchMethodException: com.android.devicelockcontroller.provision.worker.DeviceCheckInWorker.<init> [class android.content.Context, class androidx.work.WorkerParameters, interface com.google.common.util.concurrent.ListeningExecutorService]
+E/SystemServiceRegistry( 2646): android.os.ServiceManager$ServiceNotFoundException: No service published for: ethernet
+W/Telephony( 2736): registerMmTelCapabilityCallback: registration failed, no ImsService available. Exception: code: 1
+W/Telephony( 2736): registerImsRegistrationCallback: registration failed, no ImsService available. Exception: code: 1
+W/Telephony( 2736): registerMmTelCapabilityCallback: registration failed, no ImsService available. Exception: code: 1
+W/Telephony( 2736): registerMmTelCapabilityCallback: registration failed, no ImsService available. Exception: code: 1
+W/Binder  ( 2374): Caught a RuntimeException from the binder stub implementation.
+W/Binder  ( 2374): java.lang.SecurityException: Need REGISTER_STATS_PULL_ATOM permission.: Neither user 10112 nor current process has android.permission.REGISTER_STATS_PULL_ATOM.
+W/ModernMediaScanner( 3160): Failed to visit /system/media: java.nio.file.NoSuchFileException: /system/media
+W/ModernMediaScanner( 3160): Failed to visit /oem/media: java.nio.file.NoSuchFileException: /oem/media
+I/BroadcastQueue( 2374): BOOT_COMPLETED_BROADCAST_COMPLETION_LATENCY_REPORTED action:android.intent.action.BOOT_COMPLETED dispatchLatency:-38006 completeLatency:2110 dispatchRealLatency:-38006 completeRealLatency:2110 receiversSize:48 userId:0 userType:android.os.usertype.full.SYSTEM
+E/WifiStaIfaceAidlImpl( 2374): installApfPacketFilter failed with service-specific exception: android.os.ServiceSpecificException:  (code 4)
+E/WifiStaIfaceAidlImpl( 2374): installApfPacketFilter failed with service-specific exception: android.os.ServiceSpecificException:  (code 4)
+I/netd    ( 2320): networkAddInterface(101, wlan0) -> ServiceSpecificException(64, "Machine is not on the network") <0.02ms>
+W/ConnectivityService( 2374): Exception adding interface: android.os.ServiceSpecificException: Machine is not on the network (code 64)
+I/netd    ( 2320): networkAddRouteParcel(101, RouteInfoParcel{destination: fe80::/64, ifName: wlan0, nextHop: , mtu: 0}) -> ServiceSpecificException(64, "Machine is not on the network") <0.02ms>
+E/WifiStaIfaceAidlImpl( 2374): setDtimMultiplier failed with service-specific exception: android.os.ServiceSpecificException:  (code 4)
+E/WifiStaIfaceAidlImpl( 2374): installApfPacketFilter failed with service-specific exception: android.os.ServiceSpecificException:  (code 4)
+I/netd    ( 2320): networkAddRouteParcel(101, RouteInfoParcel{destination: 10.0.2.0/24, ifName: wlan0, nextHop: , mtu: 0}) -> ServiceSpecificException(64, "Machine is not on the network") <0.03ms>
+E/ConnectivityService( 2374): Exception in networkAddRouteParcel for non-gateway: android.os.ServiceSpecificException: Machine is not on the network (code 64)
+I/netd    ( 2320): networkAddRouteParcel(101, RouteInfoParcel{destination: 0.0.0.0/0, ifName: wlan0, nextHop: 10.0.2.2, mtu: 0}) -> ServiceSpecificException(64, "Machine is not on the network") <0.02ms>
+E/ConnectivityService( 2374): Exception in networkAddRouteParcel for gateway: android.os.ServiceSpecificException: Machine is not on the network (code 64)
+E/WifiStaIfaceAidlImpl( 2374): stopRssiMonitoring failed with service-specific exception: android.os.ServiceSpecificException:  (code 5)
+E/WifiStaIfaceAidlImpl( 2374): installApfPacketFilter failed with service-specific exception: android.os.ServiceSpecificException:  (code 4)
+E/WifiStaIfaceAidlImpl( 2374): setDtimMultiplier failed with service-specific exception: android.os.ServiceSpecificException:  (code 4)
+D/SystemServerTimingAsync( 2374): ssm.onCompletedEventUser-0_{|Unlocked|}_com.android.server.appwidget.AppWidgetService
+V/SystemServerTimingAsync( 2374): ssm.onCompletedEventUser-0_{|Unlocked|}_com.android.server.appwidget.AppWidgetService took to complete: 0ms
+D/AppWidgetServiceImpl( 2374): Provider info from ComponentInfo{com.android.messaging/com.android.messaging.widget.BugleWidgetProvider} won't be persisted.
+D/AppWidgetServiceImpl( 2374): Provider info from ComponentInfo{com.android.messaging/com.android.messaging.widget.WidgetConversationProvider} won't be persisted.
+D/AppWidgetServiceImpl( 2374): Provider info from ComponentInfo{com.android.calendar/com.android.calendar.widget.CalendarAppWidgetProvider} won't be persisted.
+D/StrictMode( 3071): Caused by: java.lang.Throwable: Explicit termination method 'AbstractCursor.close' not called
+E/BackupHelper( 2677): java.io.FileNotFoundException: /data/user_de/0/com.android.permissioncontroller/files/delayed_restore_permissions.xml: open failed: ENOENT (No such file or directory)
+E/BackupHelper( 2677): Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+V/SplashScreenExceptionList( 2374): SplashScreen checking exception for package com.gebetszeiten.app (target sdk:35) -> false
+D/AppWidgetServiceImpl( 2374): Provider info from ComponentInfo{com.gebetszeiten.app/com.gebetszeiten.app.MediumWidget} won't be persisted.
+D/AppWidgetServiceImpl( 2374): Provider info from ComponentInfo{com.gebetszeiten.app/com.gebetszeiten.app.SmallWidget} won't be persisted.
+D/AppWidgetServiceImpl( 2374): Provider info from ComponentInfo{com.gebetszeiten.app/com.gebetszeiten.app.RingWidget} won't be persisted.
+D/AppWidgetServiceImpl( 2374): Provider info from ComponentInfo{com.gebetszeiten.app/com.gebetszeiten.app.BarWidget} won't be persisted.
+D/AppWidgetServiceImpl( 2374): Provider info from ComponentInfo{com.gebetszeiten.app/com.gebetszeiten.app.MosqueWidget} won't be persisted.
+D/AppWidgetServiceImpl( 2374): Provider info from ComponentInfo{com.gebetszeiten.app/com.gebetszeiten.app.NearSlimWidget} won't be persisted.
+D/AppWidgetServiceImpl( 2374): Provider info from ComponentInfo{com.gebetszeiten.app/com.gebetszeiten.app.StackBigWidget} won't be persisted.
+D/AppWidgetServiceImpl( 2374): Provider info from ComponentInfo{com.gebetszeiten.app/com.gebetszeiten.app.StackSlimWidget} won't be persisted.
+D/AppWidgetServiceImpl( 2374): Provider info from ComponentInfo{com.gebetszeiten.app/com.gebetszeiten.app.NearWidget} won't be persisted.
+D/AppWidgetServiceImpl( 2374): Provider info from ComponentInfo{com.gebetszeiten.app/com.gebetszeiten.app.DayWidget} won't be persisted.
+D/AppWidgetServiceImpl( 2374): Provider info from ComponentInfo{com.gebetszeiten.app/com.gebetszeiten.app.BandWidget} won't be persisted.
+E/WifiHealthMonitor( 2374):  Hit PackageManager exception
+E/WifiHealthMonitor( 2374): android.content.pm.PackageManager$NameNotFoundException: No module info for package: com.android.wifi
+W/ActivityManager( 2374): Exception when unbinding service com.gebetszeiten.app/org.chromium.content.app.SandboxedProcessService0:13
+W/ActivityManager( 2374): android.os.DeadObjectException
+W/WindowManager( 2374): android.os.DeadObjectException
+W/WindowManager( 2374): android.os.DeadObjectException
+W/WindowManager( 2374): Exception thrown during dispatchAppVisibility Window{f74bc07 u0 com.gebetszeiten.app/com.gebetszeiten.app.MainActivity EXITING}
+W/WindowManager( 2374): android.os.DeadObjectException
+V/SplashScreenExceptionList( 2374): SplashScreen checking exception for package com.gebetszeiten.app (target sdk:35) -> false
+W/LocationManagerService( 2374): java.lang.IllegalArgumentException
+E/SystemServiceRegistry( 2646): android.os.ServiceManager$ServiceNotFoundException: No service published for: ethernet
+E/SystemServiceRegistry( 2646): android.os.ServiceManager$ServiceNotFoundException: No service published for: ethernet
+E/SystemServiceRegistry( 2646): android.os.ServiceManager$ServiceNotFoundException: No service published for: ethernet
+W/LocationManagerService( 2374): java.lang.IllegalArgumentException
+W/WindowManager( 2374): android.os.DeadObjectException
+W/WindowManager( 2374): android.os.DeadObjectException
+W/WindowManager( 2374): Exception thrown during dispatchAppVisibility Window{11e4c18 u0 com.gebetszeiten.app/com.gebetszeiten.app.MainActivity EXITING}
+W/WindowManager( 2374): android.os.DeadObjectException
+V/SplashScreenExceptionList( 2374): SplashScreen checking exception for package com.gebetszeiten.app (target sdk:35) -> false
+W/ActivityManager( 2374): Exception when unbinding service com.gebetszeiten.app/org.chromium.content.app.SandboxedProcessService0:0
+W/ActivityManager( 2374): android.os.DeadObjectException
+W/ActivityManager( 2374): Exception when unbinding service com.gebetszeiten.app/org.chromium.content.app.SandboxedProcessService0:2
+W/ActivityManager( 2374): android.os.DeadObjectException
+W/LocationManagerService( 2374): java.lang.IllegalArgumentException
+D/AndroidRuntime( 6387): Calling main entry com.android.commands.appwidget.AppWidget
+I/AppWidgetServiceImpl( 2374): Bound widget 4 to provider ProviderId{user:0, app:10141, cmp:ComponentInfo{com.gebetszeiten.app/com.gebetszeiten.app.StackBigWidget}}
+I/AppWidgetServiceImpl( 2374): Bound widget 5 to provider ProviderId{user:0, app:10141, cmp:ComponentInfo{com.gebetszeiten.app/com.gebetszeiten.app.StackSlimWidget}}
+I/AppWidgetServiceImpl( 2374): Bound widget 6 to provider ProviderId{user:0, app:10141, cmp:ComponentInfo{com.gebetszeiten.app/com.gebetszeiten.app.NearSlimWidget}}
+I/AppWidgetServiceImpl( 2374): Bound widget 7 to provider ProviderId{user:0, app:10141, cmp:ComponentInfo{com.gebetszeiten.app/com.gebetszeiten.app.NearWidget}}
+E/WifiStaIfaceAidlImpl( 2374): installApfPacketFilter failed with service-specific exception: android.os.ServiceSpecificException:  (code 4)
