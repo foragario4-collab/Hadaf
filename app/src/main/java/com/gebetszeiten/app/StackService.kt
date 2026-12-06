@@ -49,7 +49,9 @@ class StackService : RemoteViewsService() {
         }
 
         override fun getViewAt(position: Int): RemoteViews {
-            val c = cards.getOrNull(if (cards.isEmpty()) 0 else position % cards.size) ?: return RemoteViews(ctx.packageName, R.layout.widget_stack_item)
+            // Hochwischen soll zum nächsten Widget gehen (der Kartenstapel zählt andersherum)
+            val n = cards.size
+            val c = cards.getOrNull(if (n == 0) 0 else ((-position) % n + n) % n) ?: return RemoteViews(ctx.packageName, R.layout.widget_stack_item)
             val v = RemoteViews(ctx.packageName, R.layout.widget_stack_item)
             v.setImageViewBitmap(R.id.item_img, c.bmp)
             v.setContentDescription(R.id.item_img, Widgets.describe(c.kind, System.currentTimeMillis()))
