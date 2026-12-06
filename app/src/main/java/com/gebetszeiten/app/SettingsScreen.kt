@@ -7,6 +7,8 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
+import android.os.Build
+import androidx.compose.runtime.DisposableEffect
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -362,6 +364,32 @@ fun SettingsScreen(v: Int, onBack: () -> Unit = {}) {
                     }
                     "widget" -> {
                         // ---------- Widget ----------
+                        // Live-Standort: braucht „Standort immer erlauben“, sonst darf ein Widget den Standort nicht lesen
+                        var bgTick by remember { mutableStateOf(0) }
+                        val bgPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+                            bgTick++
+                            if (Widgets.bgLocOk(ctx)) { Prefs.widgetLiveLoc = true; Widgets.updateAll(ctx) }
+                        }
+                        val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle
+                        DisposableEffect(lifecycle) {
+                            val obs = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) bgTick++ }
+                            lifecycle.addObserver(obs)
+                            onDispose { lifecycle.removeObserver(obs) }
+                        }
+                        val bgOk = remember(bgTick) { Widgets.bgLocOk(ctx) }
+                        Section(t("w_live_loc_sec"), footer = t(if (bgOk) "w_live_loc_on" else "w_live_loc_off")) {
+                            ToggleRow(t("w_live_loc"), Prefs.widgetLiveLoc && bgOk, first = true) { on ->
+                                if (!on) { Prefs.widgetLiveLoc = false; bgTick++ }
+                                else if (Widgets.bgLocOk(ctx)) { Prefs.widgetLiveLoc = true; bgTick++; Widgets.updateAll(ctx) }
+                                else if (Build.VERSION.SDK_INT >= 29) {
+                                    Prefs.widgetLiveLoc = true
+                                    val fg = ctx.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED ||
+                                        ctx.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                                    if (fg) bgPerm.launch(android.Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+                                    else bgPerm.launch(android.Manifest.permission.ACCESS_FINE_LOCATION)
+                                }
+                            }
+                        }
                         Section(t("sec_widget"), footer = t("widget_footer")) {
                             ToggleRow(Kind.SUNRISE.label, Prefs.wSunrise, first = true) { Prefs.wSunrise = it; Widgets.updateAll(ctx) }
                             ToggleRow(Kind.MIDNIGHT.label, Prefs.wMidnight) { Prefs.wMidnight = it; Widgets.updateAll(ctx) }

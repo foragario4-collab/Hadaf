@@ -89,6 +89,11 @@ object Prefs {
         get() = sp.getBoolean("autoUpdate", true)
         set(v) = edit { putBoolean("autoUpdate", v) }
 
+    /** Widgets „Nächste Moschee“ folgen dem Live-Standort (braucht „Standort immer erlauben“) */
+    var widgetLiveLoc: Boolean
+        get() = sp.getBoolean("widgetLiveLoc", true)
+        set(v) = edit { putBoolean("widgetLiveLoc", v) }
+
     /** Inhalt der Widget-Stapel (Widget-Arten, Reihenfolge wie Widgets.STACK_BIG / STACK_SLIM) */
     fun stackKinds(slim: Boolean): List<Int> {
         val all = if (slim) Widgets.STACK_SLIM else Widgets.STACK_BIG

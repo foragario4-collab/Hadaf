@@ -139,6 +139,7 @@ object Widgets {
 
     fun updateAllNow(ctx: Context) {
         val m = AppWidgetManager.getInstance(ctx)
+        maybeLocate(ctx, m)
         var any = false
         for ((kind, cls) in classes) {
             m.getAppWidgetIds(ComponentName(ctx, cls)).forEach {
@@ -156,6 +157,54 @@ object Widgets {
             refreshWeather(ctx)
         } else {
             cancelTick(ctx)
+        }
+    }
+
+    /** Darf die App den Standort auch im Hintergrund lesen („Immer erlauben“)? */
+    fun bgLocOk(ctx: Context): Boolean {
+        fun has(p: String) = ctx.checkSelfPermission(p) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        val fg = has(android.Manifest.permission.ACCESS_FINE_LOCATION) || has(android.Manifest.permission.ACCESS_COARSE_LOCATION)
+        return fg && (Build.VERSION.SDK_INT < 29 || has(android.Manifest.permission.ACCESS_BACKGROUND_LOCATION))
+    }
+
+    @Volatile private var locating = 0L
+
+    /**
+     * Live-Standort für „Nächste Moschee“: höchstens alle 4 Minuten, nur wenn ein solches Widget (oder ein Stapel) liegt.
+     * Nimmt zuerst einen frischen Standort, den das Handy schon kennt; sonst kurz über Netzwerk (spart Akku), sonst GPS.
+     */
+    @android.annotation.SuppressLint("MissingPermission")
+    private fun maybeLocate(ctx: Context, m: AppWidgetManager) {
+        if (!Prefs.widgetLiveLoc || !bgLocOk(ctx)) return
+        val needs = m.getAppWidgetIds(ComponentName(ctx, NearWidget::class.java)).isNotEmpty() ||
+            m.getAppWidgetIds(ComponentName(ctx, NearSlimWidget::class.java)).isNotEmpty() ||
+            stackIds(ctx, m).isNotEmpty()
+        if (!needs) return
+        val now = System.currentTimeMillis()
+        val sp = ctx.getSharedPreferences("radarfix", Context.MODE_PRIVATE)
+        if (now - sp.getLong("at", 0L) < 4 * 60_000L || now - locating < 60_000L) return
+        val lm = ctx.getSystemService(android.location.LocationManager::class.java) ?: return
+        fun save(l: android.location.Location) {
+            sp.edit().putFloat("lat", l.latitude.toFloat()).putFloat("lng", l.longitude.toFloat()).putLong("at", System.currentTimeMillis()).apply()
+            updateNear(ctx)
+        }
+        try {
+            val known = listOf(android.location.LocationManager.PASSIVE_PROVIDER, android.location.LocationManager.NETWORK_PROVIDER, android.location.LocationManager.GPS_PROVIDER)
+                .mapNotNull { p -> runCatching { lm.getLastKnownLocation(p) }.getOrNull() }
+                .maxByOrNull { it.time }
+            if (known != null && now - known.time < 3 * 60_000L) { save(known); return }
+            if (Build.VERSION.SDK_INT < 30) { known?.let { save(it) }; return }
+            val prov = listOf(android.location.LocationManager.NETWORK_PROVIDER, android.location.LocationManager.GPS_PROVIDER)
+                .firstOrNull { runCatching { lm.isProviderEnabled(it) }.getOrDefault(false) } ?: return
+            locating = now
+            val cancel = android.os.CancellationSignal()
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ cancel.cancel() }, 30_000L)
+            lm.getCurrentLocation(prov, cancel, ctx.mainExecutor) { l ->
+                locating = 0L
+                if (l != null) save(l) else if (known != null && now - known.time < 30 * 60_000L) save(known)
+            }
+        } catch (e: Exception) {
+            locating = 0L
         }
     }
 
@@ -320,7 +369,7 @@ object Widgets {
     /** Nächste Moschee: Standort vom Live-Radar (wenn frisch), sonst der eingestellte Ort. */
     private fun nearData(ctx: Context, now: Long): WidgetPainter.Fav? {
         val sp = ctx.getSharedPreferences("radarfix", Context.MODE_PRIVATE)
-        val fresh = Prefs.radar && now - sp.getLong("at", 0L) < 20 * 60_000L
+        val fresh = now - sp.getLong("at", 0L) < 20 * 60_000L
         val lat = if (fresh) sp.getFloat("lat", 0f).toDouble() else Prefs.lat
         val lng = if (fresh) sp.getFloat("lng", 0f).toDouble() else Prefs.lng
         val m = try {
