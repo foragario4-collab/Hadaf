@@ -27,12 +27,13 @@ class StackService : RemoteViewsService() {
         override fun onDataSetChanged() {
             Prefs.init(ctx)
             val mgr = AppWidgetManager.getInstance(ctx)
-            val (wDp, hDp) = Widgets.sizeDp(mgr, id, if (slim) 11 else 10)
+            val g = Widgets.stackGeom(mgr, id, slim)
+            val wDp = g[2].toInt(); val hDp = g[3].toInt()
             val now = System.currentTimeMillis()
             val kinds = Prefs.stackKinds(slim)
             cards = kinds.mapIndexedNotNull { i, k ->
                 try {
-                    val (b, f, h) = Widgets.paint(ctx, k, wDp, hDp, null, now, i to kinds.size)
+                    val (b, f, h) = Widgets.paint(ctx, k, wDp, hDp, null, now, i to kinds.size, square = android.os.Build.VERSION.SDK_INT >= 31)
                     Card(k, b, f, h)
                 } catch (e: Throwable) { null }
             }

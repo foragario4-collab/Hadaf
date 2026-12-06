@@ -1,15 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- id/background: der Startbildschirm rundet die Ecken und schneidet alles außerhalb ab -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
-    <AdapterViewFlipper
+    android:layout_height="match_parent"
+    android:clipChildren="true">
+    <StackView
         android:id="@+id/stack"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:loopViews="true"
-        android:autoStart="false"
-        android:inAnimation="@animator/stack_in"
-        android:outAnimation="@animator/stack_out" />
+        android:layout_gravity="top|start"
+        android:loopViews="true" />
     <TextView
         android:id="@+id/empty"
         android:layout_width="match_parent"
@@ -18,9 +19,4 @@
         android:text="Hadaf"
         android:textColor="#FFFFFFFF"
         android:textSize="14sp" />
-    <FrameLayout
-        android:id="@+id/next"
-        android:layout_width="34dp"
-        android:layout_height="match_parent"
-        android:layout_gravity="end" />
 </FrameLayout>

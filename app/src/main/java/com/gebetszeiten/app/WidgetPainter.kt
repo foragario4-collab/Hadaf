@@ -230,7 +230,7 @@ internal object WidgetPainter {
      * Zeichnet ein Widget. kind: 1 Countdown, 2 Ring, 3 laufendes Gebet, 4 Gebetszeiten,
      * 5 Meine Moschee, 6 ganzer Tag, 7 Gebets-Band. w/h in Pixeln, s = Pixel pro dp.
      */
-    fun draw(ctx: Context, kind: Int, base: Base, s: Float, now: Long, fav: Fav?, dots: Pair<Int, Int>? = null): Bitmap {
+    fun draw(ctx: Context, kind: Int, base: Base, s: Float, now: Long, fav: Fav?, dots: Pair<Int, Int>? = null, square: Boolean = false): Bitmap {
         val wFull = base.sky.width
         val h = base.sky.height
         val (dw, dh) = when (kind) { 1, 2 -> 170f to 170f; 3, 7, 9 -> 360f to 80f; 6 -> 360f to 380f; 8 -> 360f to 190f; else -> 360f to 170f }
@@ -238,7 +238,8 @@ internal object WidgetPainter {
         val u = s * k
         val out = Bitmap.createBitmap(wFull, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(out)
-        c.clipPath(rr(RectF(0f, 0f, wFull.toFloat(), h.toFloat()), 26f * u))
+        // Im Stapel rundet der Startbildschirm die Ecken (sonst schauen die Karten dahinter an den Ecken heraus)
+        if (!square) c.clipPath(rr(RectF(0f, 0f, wFull.toFloat(), h.toFloat()), 26f * u))
         c.drawBitmap(base.sky, 0f, 0f, null)
         val pen = Pen(ctx, c, u)
         // Im Stapel: rechts eine schmale Leiste mit Punkten (welches Widget gerade zu sehen ist)

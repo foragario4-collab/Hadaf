@@ -192,6 +192,21 @@ object Widgets {
 
     const val ACTION_NEXT = "com.gebetszeiten.app.STACK_NEXT"
 
+    /** Androids Kartenstapel: Karten sind 90 % groß, die vordere ist um 10 % nach unten verschoben. */
+    const val STACK_SHIFT = 0.1f
+
+    /**
+     * Maße für den Stapel in dp: [Breite, Höhe] des Kartenstapels und [Breite, Höhe] der vorderen Karte.
+     * Der Stapel ist größer als das Widget, damit die vordere Karte es ganz ausfüllt (+4 dp Reserve gegen Ränder).
+     */
+    fun stackGeom(mgr: AppWidgetManager, id: Int, slim: Boolean): FloatArray {
+        val (w, h) = sizeDp(mgr, id, if (slim) 11 else 10)
+        if (Build.VERSION.SDK_INT < 31) return floatArrayOf(w.toFloat(), h.toFloat(), w * 0.9f, h * 0.9f)
+        val sw = w / (1f - STACK_SHIFT) + 4f
+        val sh = h / (1f - STACK_SHIFT) + 4f
+        return floatArrayOf(sw, sh, sw * (1f - STACK_SHIFT), sh * (1f - STACK_SHIFT))
+    }
+
     /** Stapel komplett neu aufbauen (nach Update der App oder wenn sich ihr Inhalt ändert). */
     fun refreshStacks(ctx: Context) {
         val app = ctx.applicationContext
@@ -216,14 +231,15 @@ object Widgets {
             v.setEmptyView(R.id.stack, R.id.empty)
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
             v.setPendingIntentTemplate(R.id.stack, PendingIntent.getActivity(ctx, 5000 + id, Intent(ctx, RouteActivity::class.java), flags))
-            // Tipp auf die Punkte rechts: nächstes Widget im Stapel
-            val cls = if (slim) StackSlimWidget::class.java else StackBigWidget::class.java
-            v.setOnClickPendingIntent(R.id.next, PendingIntent.getBroadcast(ctx, 6000 + id,
-                Intent(ctx, cls).setAction(ACTION_NEXT).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id),
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
-            v.setViewVisibility(R.id.next, if (Prefs.stackKinds(slim).size > 1) android.view.View.VISIBLE else android.view.View.GONE)
-            val n = Prefs.stackKinds(slim).size.coerceAtLeast(1)
-            v.setDisplayedChild(R.id.stack, ctx.getSharedPreferences("stackpos", Context.MODE_PRIVATE).getInt("p$id", 0) % n)
+            // Kartenstapel so vergrößern und verschieben, dass die vordere Karte genau den Widget-Platz füllt
+            // und die Karten dahinter außerhalb liegen (werden abgeschnitten): gerade, mittig, mit Wischen + Einrasten.
+            if (Build.VERSION.SDK_INT >= 31) {
+                val g = stackGeom(mgr, id, slim)
+                val dip = android.util.TypedValue.COMPLEX_UNIT_DIP
+                v.setViewLayoutWidth(R.id.stack, g[0], dip)
+                v.setViewLayoutHeight(R.id.stack, g[1], dip)
+                v.setViewLayoutMargin(R.id.stack, RemoteViews.MARGIN_TOP, -STACK_SHIFT * g[1], dip)
+            }
             mgr.updateAppWidget(id, v)
             mgr.notifyAppWidgetViewDataChanged(intArrayOf(id), R.id.stack)
         } catch (e: Throwable) {
@@ -236,7 +252,7 @@ object Widgets {
     }
 
     /** Ein Widget als Bild in Pixeln zeichnen; liefert Bild, Moschee-Daten und die Route-Tippfläche (in dp). */
-    internal fun paint(ctx: Context, kind: Int, wDp: Int, hDp: Int, cacheId: Int?, now: Long, dots: Pair<Int, Int>? = null): Triple<android.graphics.Bitmap, WidgetPainter.Fav?, android.graphics.RectF?> {
+    internal fun paint(ctx: Context, kind: Int, wDp: Int, hDp: Int, cacheId: Int?, now: Long, dots: Pair<Int, Int>? = null, square: Boolean = false): Triple<android.graphics.Bitmap, WidgetPainter.Fav?, android.graphics.RectF?> {
         val s = min(3f, ctx.resources.displayMetrics.density)
         val w = max(1, (wDp * s).toInt())
         val h = max(1, (hDp * s).toInt())
@@ -250,7 +266,7 @@ object Widgets {
         }
         val fav = dataFor(ctx, kind, now)
         synchronized(WidgetPainter) {
-            val bmp = WidgetPainter.draw(ctx, kind, base, s, now, fav, dots)
+            val bmp = WidgetPainter.draw(ctx, kind, base, s, now, fav, dots, square)
             val hr = WidgetPainter.hit?.let { android.graphics.RectF(it.left / s, it.top / s, it.right / s, it.bottom / s) }
             return Triple(bmp, fav, if (fav?.lat != null) hr else null)
         }
