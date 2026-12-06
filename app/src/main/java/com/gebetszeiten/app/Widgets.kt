@@ -220,6 +220,18 @@ object Widgets {
 
     @Volatile private var locating = 0L
 
+    /** Live-Radar beim Fahren automatisch einschalten (geht nur mit „Akku frei“, sonst verbietet Android den Start). */
+    fun autoRadar(ctx: Context) {
+        if (!Prefs.radarAuto || Prefs.radar || !hasLocPermission(ctx)) return
+        try {
+            Prefs.radar = true
+            Prefs.radarByAuto = true
+            if (!RadarService.start(ctx)) { Prefs.radar = false; Prefs.radarByAuto = false }
+        } catch (e: Exception) {
+            Prefs.radar = false; Prefs.radarByAuto = false
+        }
+    }
+
     /**
      * Live-Standort für „Nächste Moschee“: höchstens alle 4 Minuten, nur wenn ein solches Widget (oder ein Stapel) liegt.
      * Nimmt zuerst einen frischen Standort, den das Handy schon kennt; sonst kurz über Netzwerk (spart Akku), sonst GPS.
@@ -236,8 +248,18 @@ object Widgets {
         if (now - sp.getLong("at", 0L) < 4 * 60_000L || now - locating < 60_000L) return
         val lm = ctx.getSystemService(android.location.LocationManager::class.java) ?: return
         fun save(l: android.location.Location) {
+            val pLat = sp.getFloat("lat", 0f).toDouble(); val pLng = sp.getFloat("lng", 0f).toDouble()
+            val pAt = sp.getLong("at", 0L)
             sp.edit().putFloat("lat", l.latitude.toFloat()).putFloat("lng", l.longitude.toFloat()).putLong("at", System.currentTimeMillis()).apply()
             updateNear(ctx)
+            // Fährt man (schneller als ~20 km/h)? → Live-Radar automatisch an, damit das Widget laufend mitgeht
+            val dt = (System.currentTimeMillis() - pAt) / 1000f
+            val v = when {
+                l.hasSpeed() && l.speed > 0f -> l.speed
+                pAt > 0 && dt in 20f..900f -> Mosques.distance(pLat, pLng, l.latitude, l.longitude) / dt
+                else -> 0f
+            }
+            if (v > 5.5f) autoRadar(ctx)
         }
         try {
             val known = listOf(android.location.LocationManager.PASSIVE_PROVIDER, android.location.LocationManager.NETWORK_PROVIDER, android.location.LocationManager.GPS_PROVIDER)
@@ -481,8 +503,14 @@ object Widgets {
         val lat = if (fresh) sp.getFloat("lat", 0f).toDouble() else Prefs.lat
         val lng = if (fresh) sp.getFloat("lng", 0f).toDouble() else Prefs.lng
         val m = try {
-            Mosques.list(ctx).filter { it.category != Places.CAT_WUDU }
-                .minByOrNull { Mosques.distance(lat, lng, it.lat, it.lng) }
+            // dieselben Filter wie auf der Karte (Moscheen / Gebetsplätze / Wudu)
+            allPlaces(ctx).filter {
+                when (it.category) {
+                    "Moschee" -> Prefs.showMosques
+                    Places.CAT_WUDU -> Prefs.showWudu
+                    else -> Prefs.showPrayer
+                }
+            }.minByOrNull { Mosques.distance(lat, lng, it.lat, it.lng) }
         } catch (e: Exception) { null } ?: return null
         return favFor(m, lat, lng, now, withDist = true)
     }

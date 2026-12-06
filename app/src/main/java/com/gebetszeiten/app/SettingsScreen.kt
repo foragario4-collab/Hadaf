@@ -406,6 +406,7 @@ fun SettingsScreen(v: Int, onBack: () -> Unit = {}) {
                                     else bgPerm.launch(android.Manifest.permission.ACCESS_FINE_LOCATION)
                                 }
                             }
+                            ToggleRow(t("w_auto_radar"), Prefs.radarAuto, sub = t("w_auto_radar_sub")) { Prefs.radarAuto = it }
                         }
                         Section(t("sec_widget"), footer = t("widget_footer")) {
                             ToggleRow(Kind.SUNRISE.label, Prefs.wSunrise, first = true) { Prefs.wSunrise = it; Widgets.updateAll(ctx) }

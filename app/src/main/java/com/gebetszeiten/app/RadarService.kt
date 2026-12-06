@@ -31,6 +31,12 @@ class RadarService : Service(), LocationListener {
             lastLoc?.let { update(it) }
                 ?: getSystemService(NotificationManager::class.java)?.notify(ID, build(null))
             Widgets.updateIfStale(this@RadarService)
+            if (Prefs.radarByAuto && System.currentTimeMillis() - lastMove > 10 * 60_000L) {
+                Prefs.radar = false
+                Prefs.radarByAuto = false
+                stopSelf()
+                return
+            }
             handler.postDelayed(this, 30_000L)
         }
     }
@@ -61,6 +67,7 @@ class RadarService : Service(), LocationListener {
             try { stopService(Intent(this, LiveService::class.java)) } catch (e: Exception) { }
         }
         if (intent?.action == ACTION_STOP) {
+            Prefs.radarByAuto = false
             Prefs.radar = false
             stopSelf()
             return START_NOT_STICKY
@@ -114,8 +121,17 @@ class RadarService : Service(), LocationListener {
         getSystemService(NotificationManager::class.java)?.notify(ID, build(null))
     }
 
+    // Automatisch gestartet: nach 10 Min ohne Fahrt wieder aus
+    private var anchor: Location? = null
+    private var lastMove = System.currentTimeMillis()
+
     override fun onLocationChanged(loc: Location) {
         lastLoc = loc
+        val a = anchor
+        if (a == null || (loc.hasSpeed() && loc.speed > 2.5f) || a.distanceTo(loc) > 200f) {
+            anchor = loc
+            lastMove = System.currentTimeMillis()
+        }
         if (Mosques.needsRefresh(this, loc.latitude, loc.longitude) && !Mosques.loading) {
             Mosques.refresh(this, loc.latitude, loc.longitude) { lastLoc?.let { update(it) } }
         }

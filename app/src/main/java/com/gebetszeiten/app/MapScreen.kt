@@ -533,9 +533,9 @@ fun MapScreen(v: Int) {
                     .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                FilterChip(t("f_mosques"), Color(0xFF13917C), Prefs.showMosques) { Prefs.showMosques = it }
-                FilterChip(t("f_prayer"), Color(0xFF5E5CE6), Prefs.showPrayer) { Prefs.showPrayer = it }
-                FilterChip(t("f_wudu"), Color(0xFF0A84FF), Prefs.showWudu) { Prefs.showWudu = it }
+                FilterChip(t("f_mosques"), Color(0xFF13917C), Prefs.showMosques) { Prefs.showMosques = it; Widgets.updateAll(ctx) }
+                FilterChip(t("f_prayer"), Color(0xFF5E5CE6), Prefs.showPrayer) { Prefs.showPrayer = it; Widgets.updateAll(ctx) }
+                FilterChip(t("f_wudu"), Color(0xFF0A84FF), Prefs.showWudu) { Prefs.showWudu = it; Widgets.updateAll(ctx) }
             }
 
             // Radar

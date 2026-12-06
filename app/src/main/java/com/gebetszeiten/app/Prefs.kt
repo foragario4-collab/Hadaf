@@ -172,6 +172,14 @@ object Prefs {
     var radar: Boolean
         get() = sp.getBoolean("radar", false)
         set(v) = edit { putBoolean("radar", v) }
+    /** Beim Fahren das Live-Radar automatisch ein- und danach wieder ausschalten */
+    var radarAuto: Boolean
+        get() = sp.getBoolean("radarAuto", true)
+        set(v) = edit { putBoolean("radarAuto", v) }
+    /** Läuft das Radar gerade, weil es automatisch eingeschaltet wurde? (dann schaltet es sich nach der Fahrt aus) */
+    var radarByAuto: Boolean
+        get() = store.getBoolean("radarByAuto", false)
+        set(v) { store.edit().putBoolean("radarByAuto", v).apply() }
     var radarRadius: Int
         get() = sp.getInt("radarRadius", 1500)
         set(v) = edit { putInt("radarRadius", v) }
