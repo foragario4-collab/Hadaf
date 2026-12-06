@@ -39,10 +39,17 @@ class StackService : RemoteViewsService() {
             }
         }
 
-        override fun getCount() = cards.size
+        /**
+         * Der Kartenstapel braucht zum Endlos-Wischen mindestens 5–6 Karten (sonst bleibt er nach der letzten leer).
+         * Darum werden die Widgets bei Bedarf wiederholt: 1, 2, 3, 1, 2, 3 …
+         */
+        override fun getCount(): Int {
+            val n = cards.size
+            return if (n < 2) n else ((6 + n - 1) / n) * n
+        }
 
         override fun getViewAt(position: Int): RemoteViews {
-            val c = cards.getOrNull(position) ?: return RemoteViews(ctx.packageName, R.layout.widget_stack_item)
+            val c = cards.getOrNull(if (cards.isEmpty()) 0 else position % cards.size) ?: return RemoteViews(ctx.packageName, R.layout.widget_stack_item)
             val v = RemoteViews(ctx.packageName, R.layout.widget_stack_item)
             v.setImageViewBitmap(R.id.item_img, c.bmp)
             v.setContentDescription(R.id.item_img, Widgets.describe(c.kind, System.currentTimeMillis()))
@@ -57,7 +64,7 @@ class StackService : RemoteViewsService() {
 
         override fun getLoadingView(): RemoteViews? = null
         override fun getViewTypeCount() = 1
-        override fun getItemId(position: Int) = (cards.getOrNull(position)?.kind ?: position).toLong()
+        override fun getItemId(position: Int) = position.toLong()
         override fun hasStableIds() = true
     }
 }
