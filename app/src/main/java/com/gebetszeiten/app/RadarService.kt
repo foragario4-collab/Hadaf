@@ -30,6 +30,7 @@ class RadarService : Service(), LocationListener {
         override fun run() {
             lastLoc?.let { update(it) }
                 ?: getSystemService(NotificationManager::class.java)?.notify(ID, build(null))
+            Widgets.updateIfStale(this@RadarService)
             handler.postDelayed(this, 30_000L)
         }
     }

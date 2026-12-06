@@ -25,6 +25,7 @@ class LiveService : Service() {
     private val tick = object : Runnable {
         override fun run() {
             if (!refresh()) return
+            Widgets.updateIfStale(this@LiveService)
             handler.postDelayed(this, 30_000L)
         }
     }

@@ -562,6 +562,29 @@ fun SettingsScreen(v: Int, onBack: () -> Unit = {}) {
                             DiagRow("Mawaqit", "${Mosques.countMawaqit()}", Mosques.countMawaqit() > 0)
                             ToggleRow(t("use_lk"), Prefs.useLandkarte, sub = t("use_lk_sub")) { Prefs.useLandkarte = it; changed() }
                             DiagRow(t("d_own"), "${Mosques.countOwn()}", true)
+                            // Widgets: läuft der Minutentakt?
+                            val wd = Widgets.diag(ctx)
+                            fun ago(k: String): Pair<String, Boolean> {
+                                val at = wd.getLong(k, 0L)
+                                if (at == 0L) return t("none") to false
+                                val s = (now - at) / 1000
+                                return (if (s < 120) "$s s" else Fmt.duration(s * 1000)) to (s < 150)
+                            }
+                            val pm = ctx.getSystemService(android.os.PowerManager::class.java)
+                            val batt = pm?.isIgnoringBatteryOptimizations(ctx.packageName) == true
+                            val bucket = if (android.os.Build.VERSION.SDK_INT >= 28) try {
+                                when (ctx.getSystemService(android.app.usage.UsageStatsManager::class.java)?.appStandbyBucket) {
+                                    5 -> "exempt"; 10 -> "active"; 20 -> "working"; 30 -> "frequent"; 40 -> "rare"; 45 -> "restricted"; else -> "?"
+                                }
+                            } catch (e: Exception) { "?" } else "–"
+                            ago("tick").let { DiagRow("Widget-Takt", it.first, it.second) }
+                            ago("push").let { DiagRow("Widget gezeichnet", it.first, it.second) }
+                            ago("stack").let { DiagRow("Stapel gezeichnet", it.first, it.second) }
+                            ago("watch").let { DiagRow("Widget-Wächter", it.first, true) }
+                            DiagRow("Akku frei", ok(batt), batt)
+                            DiagRow("Standby", bucket, bucket == "exempt" || bucket == "active")
+                            DiagRow("Standort immer", ok(Widgets.bgLocOk(ctx)), Widgets.bgLocOk(ctx))
+                            wd.getString("errText", null)?.let { DiagRow("Widget-Fehler", it, false) }
                             DiagRow(t("d_next"), nextAlarm?.let { "${Fmt.time(it.at)} · ${it.ev?.title ?: t("sec_widget")}" } ?: t("none"), nextAlarm != null)
                             ButtonRow(t("reload_mosques")) {
                                 Mosques.refresh(ctx, Prefs.lat, Prefs.lng) { okLoad ->

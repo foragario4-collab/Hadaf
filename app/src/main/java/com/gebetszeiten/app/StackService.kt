@@ -26,6 +26,7 @@ class StackService : RemoteViewsService() {
 
         override fun onDataSetChanged() {
             Prefs.init(ctx)
+            Widgets.mark(ctx, "stack")
             val mgr = AppWidgetManager.getInstance(ctx)
             val g = Widgets.stackGeom(mgr, id, slim)
             val wDp = g[2].toInt(); val hDp = g[3].toInt()

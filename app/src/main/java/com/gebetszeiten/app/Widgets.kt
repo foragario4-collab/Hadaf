@@ -87,10 +87,25 @@ open class StackWidget(private val slim: Boolean) : AppWidgetProvider() {
 class StackBigWidget : StackWidget(false)
 class StackSlimWidget : StackWidget(true)
 
+/** Wächter-Job (alle 15 Min): falls der Minutentakt von Android gestoppt wurde. */
+class WidgetWatchJob : android.app.job.JobService() {
+    override fun onStartJob(params: android.app.job.JobParameters?): Boolean {
+        Prefs.init(this)
+        Widgets.mark(this, "watch")
+        Widgets.run {
+            try { Widgets.updateAllNow(applicationContext) } finally { jobFinished(params, false) }
+        }
+        return true
+    }
+
+    override fun onStopJob(params: android.app.job.JobParameters?): Boolean = false
+}
+
 /** Minutentakt: Countdowns springen jede Minute weiter (weckt das Handy nicht auf). */
 class WidgetTick : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         Prefs.init(ctx)
+        Widgets.mark(ctx, "tick")
         val pr = goAsync()
         Widgets.run {
             try { Widgets.updateAllNow(ctx) } finally { pr.finish() }
@@ -124,8 +139,42 @@ object Widgets {
     @Volatile private var favCache: Pair<Long, Mosque?>? = null
 
     fun run(block: () -> Unit) {
-        exec.execute { try { block() } catch (e: Throwable) { } }
+        exec.execute { try { block() } catch (e: Throwable) { mark(app0, "err", e.toString()) } }
     }
+
+    @Volatile private var app0: Context? = null
+
+    /** Diagnose: wann zuletzt getickt / gezeichnet wurde, letzter Fehler. */
+    fun mark(ctx: Context?, what: String, err: String? = null) {
+        val c = ctx?.applicationContext ?: return
+        app0 = c
+        try {
+            val e = c.getSharedPreferences("wdiag", Context.MODE_PRIVATE).edit().putLong(what, System.currentTimeMillis())
+            if (err != null) e.putString("errText", err.take(160))
+            e.apply()
+        } catch (x: Exception) {
+        }
+    }
+
+    fun diag(ctx: Context): android.content.SharedPreferences = ctx.getSharedPreferences("wdiag", Context.MODE_PRIVATE)
+
+    /** Von laufenden Diensten (Live-Countdown, Radar): Widgets neu zeichnen, falls der Minutentakt hängt. */
+    fun updateIfStale(ctx: Context) {
+        val last = diag(ctx).getLong("push", 0L)
+        if (System.currentTimeMillis() - last > 55_000L) updateAll(ctx)
+    }
+
+    /** Wächter: alle 15 Min von Android geweckt, zeichnet neu und stellt den Minutentakt wieder an. */
+    fun scheduleWatch(ctx: Context) {
+        val js = ctx.getSystemService(android.app.job.JobScheduler::class.java) ?: return
+        if (js.getPendingJob(WATCH_JOB) != null) return
+        val job = android.app.job.JobInfo.Builder(WATCH_JOB, ComponentName(ctx, WidgetWatchJob::class.java))
+            .setPeriodic(15 * 60_000L)
+            .setPersisted(false)
+            .build()
+        try { js.schedule(job) } catch (e: Exception) { }
+    }
+    const val WATCH_JOB = 4712
 
     fun forget(id: Int) {
         run { synchronized(bases) { bases.remove(id) } }
@@ -154,6 +203,7 @@ object Widgets {
         }
         if (any) {
             scheduleTick(ctx)
+            scheduleWatch(ctx)
             refreshWeather(ctx)
         } else {
             cancelTick(ctx)
@@ -416,7 +466,9 @@ object Widgets {
                 v.setContentDescription(R.id.hit, t("w_route") + " · " + fav.name)
             }
             mgr.updateAppWidget(id, v)
+            mark(ctx, "push")
         } catch (e: Throwable) {
+            mark(ctx, "err", "push $kind: $e")
         }
     }
 

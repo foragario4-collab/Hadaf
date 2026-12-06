@@ -202,6 +202,8 @@
         </receiver>
 
         <receiver android:name=".WidgetTick" android:exported="false" />
+        <service android:name=".WidgetWatchJob" android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
         <receiver android:name=".UpdateReceiver" android:exported="false" />
 
     </application>
