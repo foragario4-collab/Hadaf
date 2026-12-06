@@ -377,6 +377,23 @@ fun SettingsScreen(v: Int, onBack: () -> Unit = {}) {
                             onDispose { lifecycle.removeObserver(obs) }
                         }
                         val bgOk = remember(bgTick) { Widgets.bgLocOk(ctx) }
+                        val battOk = remember(bgTick) {
+                            ctx.getSystemService(android.os.PowerManager::class.java)?.isIgnoringBatteryOptimizations(ctx.packageName) == true
+                        }
+                        // Ohne „Akku frei“ drosselt Android die Minuten-Aktualisierung (Widgets bleiben stehen)
+                        if (!battOk) {
+                            Section(t("w_upd_sec"), footer = t("w_batt_foot")) {
+                                ButtonRow(t("w_batt_btn"), first = true) {
+                                    try {
+                                        @android.annotation.SuppressLint("BatteryLife")
+                                        val i = android.content.Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:" + ctx.packageName))
+                                        ctx.startActivity(i)
+                                    } catch (e: Exception) {
+                                        try { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) } catch (e2: Exception) { }
+                                    }
+                                }
+                            }
+                        }
                         Section(t("w_live_loc_sec"), footer = t(if (bgOk) "w_live_loc_on" else "w_live_loc_off")) {
                             ToggleRow(t("w_live_loc"), Prefs.widgetLiveLoc && bgOk, first = true) { on ->
                                 if (!on) { Prefs.widgetLiveLoc = false; bgTick++ }
