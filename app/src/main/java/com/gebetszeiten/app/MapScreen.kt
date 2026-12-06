@@ -352,6 +352,21 @@ fun MapScreen(v: Int) {
         }
     }
 
+    // Karte wird wieder geöffnet (sie bleibt im Hintergrund am Leben) → Standort auffrischen, wenn er älter als 2 Min ist
+    val mapActive = LocalMapActive.current
+    LaunchedEffect(mapActive) {
+        if (!mapActive || !permOk || locating) return@LaunchedEffect
+        val age = System.currentTimeMillis() - (myFix?.time ?: 0L)
+        if (age > 120_000L) {
+            // sofort die frischeste bekannte Position (Radar/Widget), dann genau orten
+            val sp = ctx.getSharedPreferences("radarfix", Context.MODE_PRIVATE)
+            if (System.currentTimeMillis() - sp.getLong("at", 0L) < 5 * 60_000L) {
+                myLat = sp.getFloat("lat", 0f).toDouble(); myLng = sp.getFloat("lng", 0f).toDouble()
+            }
+            locate(false)
+        }
+    }
+
     // GPS wurde gerade eingeschaltet → sofort Standort holen
     var gpsSeen by remember { mutableStateOf(gpsOn) }
     LaunchedEffect(gpsOn) {

@@ -303,6 +303,15 @@ fun BoxScope.MosqueBottomSheet(
         if (firstSort) { firstSort = false; return@LaunchedEffect }
         try { listState.scrollToItem(0) } catch (e: Exception) { }
     }
+    // Neue Position (> ~100 m) oder Moscheen fertig geladen → Liste wieder ganz oben, damit die nächste oben steht
+    val posKey = (lat * 1000).toInt() to (lng * 1000).toInt()
+    val hasList = mosques.isNotEmpty()
+    var firstPos by remember { mutableStateOf(true) }
+    LaunchedEffect(posKey, hasList) {
+        if (firstPos) { firstPos = false; return@LaunchedEffect }
+        if (selected != null) return@LaunchedEffect
+        try { listState.scrollToItem(0) } catch (e: Exception) { }
+    }
     // Echte Routenzeiten (OpenStreetMap) für die nächsten Moscheen holen
     var routeSec by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
     LaunchedEffect(mosques.size, (lat * 500).toInt(), (lng * 500).toInt(), mode) {

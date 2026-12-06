@@ -108,7 +108,8 @@ adb shell am start -n $PKG/.WidgetPreviewActivity --es kinds "1,2,3,7"; shot "wi
 adb shell am start -n $PKG/.WidgetPreviewActivity --es kinds "8,9,3" --ez stack true; shot "widgets-3" 8
 adb shell appwidget grantbind --package $PKG --user 0 || true
 adb shell am start -n $PKG/.WidgetPreviewActivity --ez host true; shot "widgets-host" 15
-sleep 125; shot "widgets-host-2min" 1
+adb shell input swipe 450 620 450 300 250; shot "widgets-host-a" 2
+sleep 70; shot "widgets-host-b" 1
 adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb pull /sdcard/u.xml shots/host-ui.xml >/dev/null 2>&1 || true
 for k in 2 3 4 5; do adb shell input swipe 450 620 450 300 250; shot "widgets-host$k" 2; done
 (adb shell input swipe 450 620 450 300 250 &) ; for i in 1 2 3 4 5 6; do adb exec-out screencap -p > shots/anim-$i.png; done

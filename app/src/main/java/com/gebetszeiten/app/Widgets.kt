@@ -59,13 +59,15 @@ class NearSlimWidget : SkyWidget(9) // W9 Nächste Moschee schmal (4×1)
 open class StackWidget(private val slim: Boolean) : AppWidgetProvider() {
     override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
         Prefs.init(ctx)
-        ids.forEach { Widgets.pushStack(ctx, mgr, it, slim) }
+        val app = ctx.applicationContext
+        Widgets.run { ids.forEach { Widgets.pushStack(app, mgr, it, slim) } }
         Widgets.scheduleTick(ctx)
         Scheduler.schedule(ctx)
     }
 
     override fun onAppWidgetOptionsChanged(ctx: Context, mgr: AppWidgetManager, id: Int, opts: Bundle) {
-        mgr.notifyAppWidgetViewDataChanged(intArrayOf(id), R.id.stack)
+        Prefs.init(ctx)
+        Widgets.run { Widgets.pushStack(ctx.applicationContext, mgr, id, slim) }
     }
 
     override fun onReceive(ctx: Context, intent: Intent) {
@@ -131,7 +133,7 @@ object Widgets {
             val m = AppWidgetManager.getInstance(app)
             m.getAppWidgetIds(ComponentName(app, NearWidget::class.java)).forEach { push(app, m, it, 8) }
             m.getAppWidgetIds(ComponentName(app, NearSlimWidget::class.java)).forEach { push(app, m, it, 9) }
-            stackIds(app, m).takeIf { it.isNotEmpty() }?.let { m.notifyAppWidgetViewDataChanged(it, R.id.stack) }
+            updateStacks(app, m)
         }
     }
     private val exec = Executors.newSingleThreadExecutor()
@@ -196,10 +198,9 @@ object Widgets {
                 push(ctx, m, it, kind)
             }
         }
-        val st = stackIds(ctx, m)
-        if (st.isNotEmpty()) {
+        if (stackIds(ctx, m).isNotEmpty()) {
             any = true
-            m.notifyAppWidgetViewDataChanged(st, R.id.stack)
+            updateStacks(ctx, m)
         }
         if (any) {
             scheduleTick(ctx)
@@ -316,23 +317,66 @@ object Widgets {
     fun refreshStacks(ctx: Context) {
         val app = ctx.applicationContext
         val m = AppWidgetManager.getInstance(app)
-        m.getAppWidgetIds(ComponentName(app, StackBigWidget::class.java)).forEach { pushStack(app, m, it, false) }
-        m.getAppWidgetIds(ComponentName(app, StackSlimWidget::class.java)).forEach { pushStack(app, m, it, true) }
+        run {
+            m.getAppWidgetIds(ComponentName(app, StackBigWidget::class.java)).forEach { pushStack(app, m, it, false) }
+            m.getAppWidgetIds(ComponentName(app, StackSlimWidget::class.java)).forEach { pushStack(app, m, it, true) }
+        }
     }
 
     fun stackIds(ctx: Context, m: AppWidgetManager): IntArray =
         m.getAppWidgetIds(ComponentName(ctx, StackBigWidget::class.java)) + m.getAppWidgetIds(ComponentName(ctx, StackSlimWidget::class.java))
 
-    /** Stapel einrichten: die Karten liefert StackService. */
+    /**
+     * Karten für den Stapel: jedes Widget fertig gezeichnet. Für Endlos-Wischen braucht der Kartenstapel
+     * mindestens 6 Karten, darum wird bei Bedarf wiederholt (1, 2, 3, 1, 2, 3); Hochwischen = nächstes Widget.
+     */
+    fun stackItems(ctx: Context, mgr: AppWidgetManager, id: Int, slim: Boolean): List<RemoteViews> {
+        val g = stackGeom(mgr, id, slim)
+        val now = System.currentTimeMillis()
+        val kinds = Prefs.stackKinds(slim)
+        val cards = kinds.mapIndexedNotNull { i, k ->
+            try {
+                val (bmp, fav, hit) = paint(ctx, k, g[2].toInt(), g[3].toInt(), null, now, i to kinds.size, square = Build.VERSION.SDK_INT >= 31, maxScale = 2.5f)
+                val v = RemoteViews(ctx.packageName, R.layout.widget_stack_item)
+                v.setImageViewBitmap(R.id.item_img, bmp)
+                v.setContentDescription(R.id.item_img, describe(k, now))
+                v.setOnClickFillInIntent(R.id.item_root, Intent())
+                placeHit(v, R.id.item_hit, hit)
+                if (hit != null && fav != null) {
+                    v.setOnClickFillInIntent(R.id.item_hit, Intent()
+                        .putExtra("lat", fav.lat ?: 0.0).putExtra("lng", fav.lng ?: 0.0).putExtra("name", fav.name))
+                }
+                v
+            } catch (e: Throwable) {
+                mark(ctx, "err", "stack $k: $e"); null
+            }
+        }
+        val n = cards.size
+        if (n < 2) return cards
+        val count = ((6 + n - 1) / n) * n
+        return List(count) { p -> cards[((-p) % n + n) % n] }
+    }
+
+    /**
+     * Stapel zeichnen. Ab Android 12 liegen die Karten direkt im Widget (jede Minute komplett neu, bleibt auf der
+     * aktuellen Karte); davor liefert sie StackService.
+     */
     fun pushStack(ctx: Context, mgr: AppWidgetManager, id: Int, slim: Boolean) {
         try {
             val v = RemoteViews(ctx.packageName, R.layout.widget_stack)
-            val svc = Intent(ctx, StackService::class.java)
-                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
-                .putExtra("slim", slim)
-            svc.data = android.net.Uri.parse(svc.toUri(Intent.URI_INTENT_SCHEME))
-            @Suppress("DEPRECATION")
-            v.setRemoteAdapter(R.id.stack, svc)
+            if (Build.VERSION.SDK_INT >= 31) {
+                val items = stackItems(ctx, mgr, id, slim)
+                val b = RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(true).setViewTypeCount(1)
+                items.forEachIndexed { p, it -> b.addItem(p.toLong(), it) }
+                v.setRemoteAdapter(R.id.stack, b.build())
+            } else {
+                val svc = Intent(ctx, StackService::class.java)
+                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+                    .putExtra("slim", slim)
+                svc.data = android.net.Uri.parse(svc.toUri(Intent.URI_INTENT_SCHEME))
+                @Suppress("DEPRECATION")
+                v.setRemoteAdapter(R.id.stack, svc)
+            }
             v.setEmptyView(R.id.stack, R.id.empty)
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
             v.setPendingIntentTemplate(R.id.stack, PendingIntent.getActivity(ctx, 5000 + id, Intent(ctx, RouteActivity::class.java), flags))
@@ -347,8 +391,20 @@ object Widgets {
                 v.setViewLayoutMargin(R.id.stack, RemoteViews.MARGIN_TOP, -(STACK_FRAME + STACK_SHIFT * g[1] + STACK_BLEED), dip)
             }
             mgr.updateAppWidget(id, v)
-            mgr.notifyAppWidgetViewDataChanged(intArrayOf(id), R.id.stack)
+            if (Build.VERSION.SDK_INT < 31) mgr.notifyAppWidgetViewDataChanged(intArrayOf(id), R.id.stack)
+            mark(ctx, "stack")
         } catch (e: Throwable) {
+            mark(ctx, "err", "stack: $e")
+        }
+    }
+
+    /** Alle Stapel neu zeichnen (ab Android 12 komplett, davor über StackService). */
+    private fun updateStacks(ctx: Context, m: AppWidgetManager) {
+        if (Build.VERSION.SDK_INT >= 31) {
+            m.getAppWidgetIds(ComponentName(ctx, StackBigWidget::class.java)).forEach { pushStack(ctx, m, it, false) }
+            m.getAppWidgetIds(ComponentName(ctx, StackSlimWidget::class.java)).forEach { pushStack(ctx, m, it, true) }
+        } else {
+            stackIds(ctx, m).takeIf { it.isNotEmpty() }?.let { m.notifyAppWidgetViewDataChanged(it, R.id.stack) }
         }
     }
 
@@ -358,8 +414,8 @@ object Widgets {
     }
 
     /** Ein Widget als Bild in Pixeln zeichnen; liefert Bild, Moschee-Daten und die Route-Tippfläche (in dp). */
-    internal fun paint(ctx: Context, kind: Int, wDp: Int, hDp: Int, cacheId: Int?, now: Long, dots: Pair<Int, Int>? = null, square: Boolean = false): Triple<android.graphics.Bitmap, WidgetPainter.Fav?, android.graphics.RectF?> {
-        val s = min(3f, ctx.resources.displayMetrics.density)
+    internal fun paint(ctx: Context, kind: Int, wDp: Int, hDp: Int, cacheId: Int?, now: Long, dots: Pair<Int, Int>? = null, square: Boolean = false, maxScale: Float = 3f): Triple<android.graphics.Bitmap, WidgetPainter.Fav?, android.graphics.RectF?> {
+        val s = min(maxScale, ctx.resources.displayMetrics.density)
         val w = max(1, (wDp * s).toInt())
         val h = max(1, (hDp * s).toInt())
         val wx = Weather.current(ctx)

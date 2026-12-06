@@ -42,7 +42,8 @@ object Loc {
             .filter { runCatching { lm.isProviderEnabled(it) }.getOrDefault(false) }
         val last = providers.mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }
             .maxByOrNull { it.time }
-        if (last != null && System.currentTimeMillis() - last.time < 30 * 60_000L) {
+        // Nur eine ganz frische Position direkt nehmen (beim Autofahren ist alles Ältere falsch)
+        if (last != null && System.currentTimeMillis() - last.time < 90_000L) {
             cb(last); return
         }
         if (providers.isEmpty()) {
@@ -56,16 +57,25 @@ object Loc {
                 cb(loc ?: last)
             }
         }
-        main.postDelayed({ answer(null) }, 25_000L)
-        try {
-            if (Build.VERSION.SDK_INT >= 30) {
-                lm.getCurrentLocation(providers.first(), null, ctx.mainExecutor) { answer(it) }
-            } else {
-                @Suppress("DEPRECATION")
-                lm.requestSingleUpdate(providers.first(), { answer(it) }, Looper.getMainLooper())
+        main.postDelayed({ answer(null) }, 20_000L)
+        // GPS und Netzwerk gleichzeitig fragen – die erste Antwort gewinnt (Netzwerk ist meist in 1–2 s da)
+        var pending = providers.size
+        for (pv in providers) {
+            try {
+                val got: (Location?) -> Unit = { l ->
+                    pending--
+                    if (l != null) answer(l) else if (pending <= 0) answer(null)
+                }
+                if (Build.VERSION.SDK_INT >= 30) {
+                    lm.getCurrentLocation(pv, null, ctx.mainExecutor) { got(it) }
+                } else {
+                    @Suppress("DEPRECATION")
+                    lm.requestSingleUpdate(pv, { got(it) }, Looper.getMainLooper())
+                }
+            } catch (e: Exception) {
+                pending--
+                if (pending <= 0) answer(null)
             }
-        } catch (e: Exception) {
-            answer(null)
         }
     }
 
