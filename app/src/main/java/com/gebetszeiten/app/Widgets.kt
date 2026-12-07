@@ -385,9 +385,14 @@ object Widgets {
      * Stapel zeichnen. Ab Android 12 liegen die Karten direkt im Widget (jede Minute komplett neu, bleibt auf der
      * aktuellen Karte); davor liefert sie StackService.
      */
-    fun pushStack(ctx: Context, mgr: AppWidgetManager, id: Int, slim: Boolean) {
+    fun pushStack(ctx: Context, mgr: AppWidgetManager, id: Int, slim: Boolean, fresh: Boolean = false) {
         try {
-            val v = RemoteViews(ctx.packageName, R.layout.widget_stack)
+            // „fresh“: Stapel komplett neu aufbauen (anderes, gleich aussehendes Layout) – richtet eine Karte,
+            // die beim schnellen Wischen schief hängen geblieben ist, wieder gerade (startet bei der ersten Karte).
+            val sp = ctx.getSharedPreferences("stackpos", Context.MODE_PRIVATE)
+            var alt = sp.getBoolean("alt$id", false)
+            if (fresh) { alt = !alt; sp.edit().putBoolean("alt$id", alt).apply() }
+            val v = RemoteViews(ctx.packageName, if (alt) R.layout.widget_stack_b else R.layout.widget_stack)
             if (Build.VERSION.SDK_INT >= 31) {
                 val items = stackItems(ctx, mgr, id, slim)
                 val b = RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(true).setViewTypeCount(1)
@@ -445,8 +450,16 @@ object Widgets {
     /** Alle Stapel neu zeichnen (ab Android 12 komplett, davor über StackService). */
     private fun updateStacks(ctx: Context, m: AppWidgetManager) {
         if (Build.VERSION.SDK_INT >= 31) {
-            m.getAppWidgetIds(ComponentName(ctx, StackBigWidget::class.java)).forEach { pushStack(ctx, m, it, false) }
-            m.getAppWidgetIds(ComponentName(ctx, StackSlimWidget::class.java)).forEach { pushStack(ctx, m, it, true) }
+            // Bildschirm aus oder gesperrt: niemand sieht hin → Stapel frisch aufbauen (behebt hängende Karten)
+            val locked = try {
+                ctx.getSystemService(android.os.PowerManager::class.java)?.isInteractive == false ||
+                    ctx.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true
+            } catch (e: Exception) { false }
+            val sp = ctx.getSharedPreferences("stackpos", Context.MODE_PRIVATE)
+            val fresh = locked && !sp.getBoolean("lockedFresh", false)
+            sp.edit().putBoolean("lockedFresh", locked).apply()
+            m.getAppWidgetIds(ComponentName(ctx, StackBigWidget::class.java)).forEach { pushStack(ctx, m, it, false, fresh) }
+            m.getAppWidgetIds(ComponentName(ctx, StackSlimWidget::class.java)).forEach { pushStack(ctx, m, it, true, fresh) }
         } else {
             stackIds(ctx, m).takeIf { it.isNotEmpty() }?.let { m.notifyAppWidgetViewDataChanged(it, R.id.stack) }
         }
