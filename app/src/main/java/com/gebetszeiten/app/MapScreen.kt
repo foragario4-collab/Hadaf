@@ -550,7 +550,7 @@ fun MapScreen(v: Int) {
                                 RadarService.stop(ctx)
                             }
                         }
-                        Spacer(Modifier.weight(1f))
+                        Box(Modifier.width(10.dp))
                     }
                     BarDivider()
                     BarButton("plus", accentBlue(p), Modifier.weight(1f)) { chooseAdd = true }
