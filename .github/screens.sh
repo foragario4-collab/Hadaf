@@ -119,5 +119,9 @@ for i in 1 2 3 4 5 6; do adb shell input swipe 450 620 450 300 90; done; adb exe
 sleep 0.4; adb exec-out screencap -p > shots/fast-1.png
 sleep 1.5; adb exec-out screencap -p > shots/fast-2.png
 for i in 1 2 3 4 5 6; do adb shell input swipe 450 300 450 620 90; done; sleep 3; adb exec-out screencap -p > shots/fast-3.png
+# überlappende Wischer (Finger beginnt, bevor die Karte eingerastet ist) – schmaler Stapel liegt bei y≈1000
+for i in 1 2 3 4 5 6 7 8; do (adb shell input swipe 500 1060 500 900 160 &); sleep 0.12; done; sleep 2; adb exec-out screencap -p > shots/over-1.png
+for i in 1 2 3 4 5 6 7 8; do (adb shell input swipe 500 650 500 350 160 &); sleep 0.12; done; sleep 2; adb exec-out screencap -p > shots/over-2.png
+sleep 70; adb exec-out screencap -p > shots/over-3.png
 adb logcat -d -v brief 2>/dev/null | grep -iE "HadafW|AppWidget|RemoteViews|InflateException|Caused by|Exception|PendingIntent|BroadcastQueue" | tail -120 > shots/widget-log.txt || true
 ls -la shots
