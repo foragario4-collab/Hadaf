@@ -75,6 +75,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.border
 import dev.chrisbanes.haze.hazeChild
 import dev.chrisbanes.haze.haze
@@ -520,13 +521,15 @@ fun MapScreen(v: Int) {
                     Modifier.fillMaxWidth().glassBar(mapHaze, RoundedCornerShape(20.dp)).padding(start = 5.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    // Radar kompakt (Schalter direkt neben dem Text), die drei Knöpfe teilen sich den Rest gleichmäßig
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
                             Modifier.size(24.dp).clip(CircleShape).background(if (Prefs.radar) Color(0xFF34C759) else Color(0xFF8E8E93)),
                             contentAlignment = Alignment.Center
                         ) { BarIcon("radar", Color.White, 16.dp) }
                         Box(Modifier.width(7.dp))
-                        Txt(t("radar"), 14, FontWeight.SemiBold, maxLines = 1, modifier = Modifier.weight(1f))
+                        Txt(t("radar"), 14, FontWeight.SemiBold, maxLines = 1)
+                        Box(Modifier.width(10.dp))
                         IosSwitch(Prefs.radar) { on ->
                             if (on && !Prefs.radarExplained) {
                                 showRadarInfo = true
@@ -546,11 +549,11 @@ fun MapScreen(v: Int) {
                         Box(Modifier.width(8.dp))
                     }
                     BarDivider()
-                    BarButton("plus", accentBlue(p)) { chooseAdd = true }
+                    BarButton("plus", accentBlue(p), Modifier.weight(1f)) { chooseAdd = true }
                     BarDivider()
-                    BarButton(if (gpsOn) "loc" else "locOff", if (gpsOn) accentBlue(p) else p.sub) { if (gpsOn) locate(true) else Loc.openSettings(ctx) }
+                    BarButton(if (gpsOn) "loc" else "locOff", if (gpsOn) accentBlue(p) else p.sub, Modifier.weight(1f)) { if (gpsOn) locate(true) else Loc.openSettings(ctx) }
                     BarDivider()
-                    BarButton("refresh", accentBlue(p)) { load(true) }
+                    BarButton("refresh", accentBlue(p), Modifier.weight(1f)) { load(true) }
                 }
                 // Standort aus: saubere Karte zum Einschalten
                 androidx.compose.animation.AnimatedVisibility(
@@ -1186,8 +1189,8 @@ private fun BarDivider() {
 }
 
 @Composable
-private fun BarButton(icon: String, color: Color, onClick: () -> Unit) {
-    Box(Modifier.size(42.dp, 36.dp).clip(RoundedCornerShape(10.dp)).tap(onClick = onClick), contentAlignment = Alignment.Center) {
+private fun BarButton(icon: String, color: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Box(modifier.height(36.dp).widthIn(min = 42.dp).clip(RoundedCornerShape(10.dp)).tap(onClick = onClick), contentAlignment = Alignment.Center) {
         BarIcon(icon, color, 20.dp)
     }
 }
