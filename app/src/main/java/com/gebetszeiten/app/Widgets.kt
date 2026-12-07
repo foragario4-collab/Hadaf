@@ -360,7 +360,7 @@ object Widgets {
         // ein kleineres Bild verschiebt die Karten (dann schauen die dahinter wieder heraus).
         val cards = kinds.mapIndexedNotNull { i, k ->
             try {
-                val (bmp, fav, hit) = paint(ctx, k, g[2].toInt(), g[3].toInt(), null, now, i to kinds.size, square = Build.VERSION.SDK_INT >= 31, maxScale = 4f)
+                val (bmp, fav, hit) = paint(ctx, k, g[2].toInt(), g[3].toInt(), null, now, null, square = Build.VERSION.SDK_INT >= 31, maxScale = 4f)
                 val v = RemoteViews(ctx.packageName, R.layout.widget_stack_item)
                 v.setImageViewBitmap(R.id.item_img, bmp)
                 v.setContentDescription(R.id.item_img, describe(k, now))
@@ -409,6 +409,12 @@ object Widgets {
             if (Build.VERSION.SDK_INT >= 31) {
                 val g = stackGeom(mgr, id, slim)
                 val dip = android.util.TypedValue.COMPLEX_UNIT_DIP
+                // Fester Rahmen wie beim iPhone: der Himmel bleibt stehen, die Karten gleiten darin (runde Ecken)
+                val (wDp, hDp) = sizeDp(mgr, id, if (slim) 11 else 10)
+                val k = min(wDp / 360f, hDp / (if (slim) 80f else 170f)).coerceIn(0.78f, 1.12f)
+                val rad = 26f * k
+                v.setImageViewBitmap(R.id.stack_bg, frameBitmap(ctx, wDp, hDp, rad))
+                v.setViewOutlinePreferredRadius(R.id.stack_clip, rad, dip)
                 v.setViewLayoutWidth(R.id.stack, g[0], dip)
                 v.setViewLayoutHeight(R.id.stack, g[1], dip)
                 v.setViewLayoutMargin(R.id.stack, RemoteViews.MARGIN_LEFT, -(STACK_FRAME + STACK_BLEED), dip)
@@ -420,6 +426,20 @@ object Widgets {
         } catch (e: Throwable) {
             mark(ctx, "err", "stack: $e")
         }
+    }
+
+    /** Hintergrund (Himmel) des Stapel-Rahmens, mit runden Ecken. */
+    private fun frameBitmap(ctx: Context, wDp: Int, hDp: Int, radDp: Float): android.graphics.Bitmap {
+        val s = min(2f, ctx.resources.displayMetrics.density)
+        val w = max(1, (wDp * s).toInt()); val h = max(1, (hDp * s).toInt())
+        val now = System.currentTimeMillis()
+        val base = WidgetPainter.base(ctx, w, h, s, now, "frame-$w-$h-${now / 900_000L}")
+        val out = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(out)
+        val p = android.graphics.Path().apply { addRoundRect(android.graphics.RectF(0f, 0f, w.toFloat(), h.toFloat()), radDp * s, radDp * s, android.graphics.Path.Direction.CW) }
+        c.clipPath(p)
+        c.drawBitmap(base.sky, 0f, 0f, null)
+        return out
     }
 
     /** Alle Stapel neu zeichnen (ab Android 12 komplett, davor über StackService). */

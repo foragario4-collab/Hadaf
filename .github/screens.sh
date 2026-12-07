@@ -112,7 +112,7 @@ adb shell input swipe 450 620 450 300 250; shot "widgets-host-a" 2
 sleep 70; shot "widgets-host-b" 1
 adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb pull /sdcard/u.xml shots/host-ui.xml >/dev/null 2>&1 || true
 for k in 2 3 4 5; do adb shell input swipe 450 620 450 300 250; shot "widgets-host$k" 2; done
-(adb shell input swipe 450 620 450 300 250 &) ; for i in 1 2 3 4 5 6; do adb exec-out screencap -p > shots/anim-$i.png; done
+(adb shell input swipe 450 640 450 380 2500 &) ; sleep 0.6; for i in 1 2 3 4 5 6; do adb exec-out screencap -p > shots/anim-$i.png; done
 adb shell input swipe 450 300 450 620 250; shot "widgets-host6" 2
 adb logcat -d -v brief 2>/dev/null | grep -iE "HadafW|AppWidget|RemoteViews|InflateException|Caused by|Exception|PendingIntent|BroadcastQueue" | tail -120 > shots/widget-log.txt || true
 ls -la shots
