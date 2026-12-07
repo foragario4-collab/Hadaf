@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Stapel: fester Hintergrund-Rahmen, darin gleiten die Karten (abgerundet abgeschnitten) -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
     <ImageView
@@ -12,7 +13,9 @@
         android:id="@+id/stack_clip"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:clipChildren="true">
+        android:clipChildren="true"
+        android:clipToOutline="true"
+        tools:targetApi="31">
         <StackView
             android:id="@+id/stack"
             android:layout_width="match_parent"
