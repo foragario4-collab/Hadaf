@@ -123,5 +123,18 @@ for i in 1 2 3 4 5 6; do adb shell input swipe 450 300 450 620 90; done; sleep 3
 for i in 1 2 3 4 5 6 7 8; do (adb shell input swipe 500 1060 500 900 160 &); sleep 0.12; done; sleep 2; adb exec-out screencap -p > shots/over-1.png
 for i in 1 2 3 4 5 6 7 8; do (adb shell input swipe 500 650 500 350 160 &); sleep 0.12; done; sleep 2; adb exec-out screencap -p > shots/over-2.png
 sleep 70; adb exec-out screencap -p > shots/over-3.png
+# Dauertest: 40 Runden mit 3–10 überlappenden Wischern (zufälliges Tempo/Richtung, beide Stapel),
+# nach jeder Runde 1,5 s warten und festhalten, ob eine Karte schief hängen geblieben ist. Läuft über Minutenwechsel.
+for r in $(seq 1 40); do
+  n=$((3 + RANDOM % 8))
+  for i in $(seq 1 $n); do
+    if [ $((RANDOM % 2)) = 0 ]; then y1=650; y2=330; else y1=330; y2=650; fi
+    if [ $((RANDOM % 3)) = 0 ]; then y1=$((y1+430)); y2=$((y2+430)); fi
+    d=$((60 + RANDOM % 200))
+    (adb shell input swipe 500 $y1 500 $y2 $d &)
+    sleep 0.0$((5 + RANDOM % 5))
+  done
+  sleep 1.5; adb exec-out screencap -p > shots/stress-$r.png
+done
 adb logcat -d -v brief 2>/dev/null | grep -iE "HadafW|AppWidget|RemoteViews|InflateException|Caused by|Exception|PendingIntent|BroadcastQueue" | tail -120 > shots/widget-log.txt || true
 ls -la shots
