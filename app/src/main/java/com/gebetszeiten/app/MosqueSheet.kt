@@ -8,6 +8,7 @@ import android.os.Looper
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
@@ -297,9 +298,10 @@ fun BoxScope.MosqueBottomSheet(
     val evs = remember(now / 60_000L) { Times.around(now) }
     val sortMode = Prefs.sortMode
     val mode = Prefs.travelMode
+    val nearBy = Prefs.nearBy
     // Sortierung oder Fahrt/Fuß gewechselt → Liste wieder ganz oben
     var firstSort by remember { mutableStateOf(true) }
-    LaunchedEffect(sortMode, mode) {
+    LaunchedEffect(sortMode, mode, nearBy) {
         if (firstSort) { firstSort = false; return@LaunchedEffect }
         try { listState.scrollToItem(0) } catch (e: Exception) { }
     }
@@ -346,11 +348,15 @@ fun BoxScope.MosqueBottomSheet(
         }
         if (found) onReload()
     }
-    val sorted = remember(mosques, lat, lng, sortMode, now / 60_000L) {
+    val sorted = remember(mosques, lat, lng, sortMode, nearBy, mode, routeSec, now / 60_000L) {
         val byDist = mosques.distinctBy { it.id }
             .map { it to Mosques.distance(lat, lng, it.lat, it.lng) }.sortedBy { it.second }.take(80)
-        if (sortMode == 1) byDist.sortedWith(compareBy({ nextIqamah(it.first, evs, now)?.third ?: Long.MAX_VALUE }, { it.second }))
-        else byDist
+        when {
+            sortMode == 1 -> byDist.sortedWith(compareBy({ nextIqamah(it.first, evs, now)?.third ?: Long.MAX_VALUE }, { it.second }))
+            // nach Zeit: echte Fahr-/Gehzeit (sonst aus der Entfernung geschätzt), bei gleicher Zeit die nähere zuerst
+            nearBy == 0 -> byDist.sortedWith(compareBy({ Routing.minutes(routeSec[it.first.id], it.second, mode) }, { it.second }))
+            else -> byDist
+        }
     }
     val expanded = h.value > (peekPx + maxPx) / 2f
 
@@ -475,6 +481,27 @@ fun BoxScope.MosqueBottomSheet(
                 }
                 ModeSegmented(mode) { Prefs.travelMode = it }
             }
+            // Unterauswahl für „Nach Nähe“: nach Zeit oder nach km
+            if (sortMode == 0) {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 14.dp, end = 12.dp, bottom = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf(t("near_time"), t("near_km")).forEachIndexed { i, label ->
+                        val on = nearBy == i
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(if (on) p.accent.copy(alpha = 0.22f) else p.fill)
+                                .border(1.dp, if (on) p.accentText.copy(alpha = 0.45f) else p.line, RoundedCornerShape(14.dp))
+                                .tap { Prefs.nearBy = i }
+                                .padding(horizontal = 12.dp, vertical = 5.dp)
+                        ) {
+                            Txt(label, 13, FontWeight.Medium, color = if (on) p.accentText else p.sub, maxLines = 1)
+                        }
+                    }
+                }
+            }
             if (sorted.isEmpty() && status == null) {
                 Column(
                     Modifier.fillMaxWidth().padding(horizontal = 12.dp).clip(RoundedCornerShape(16.dp)).background(p.bg).padding(22.dp),
@@ -498,7 +525,7 @@ fun BoxScope.MosqueBottomSheet(
                     val arr = now + travel * 60_000L
                     val niq = nextIqamah(m, evs, now, arr)
                     val adr = if (Places.isPlace(m)) "" else (m.address.ifBlank { addrs[m.id].orEmpty() })
-                    MosqueCard(m, d, adr, travel, mode, arr, niq, nx, now) { onPick(m) }
+                    MosqueCard(m, d, adr, travel, mode, arr, niq, nx, now, hi = if (sortMode == 0) nearBy else -1) { onPick(m) }
                 }
             }
         } else if (selected != null) {
@@ -669,7 +696,7 @@ private fun CountLine(label: String, time: String, day: java.time.LocalDate?, no
 @Composable
 private fun MosqueCard(
     m: Mosque, d: Float, adr: String, travel: Int, mode: Int, arr: Long,
-    niq: Triple<Ev, String, Long>?, nx: Triple<String, String, String?>?, now: Long, onClick: () -> Unit
+    niq: Triple<Ev, String, Long>?, nx: Triple<String, String, String?>?, now: Long, hi: Int = -1, onClick: () -> Unit
 ) {
     val p = LocalPal.current
     Column(
@@ -691,9 +718,9 @@ private fun MosqueCard(
             Column(horizontalAlignment = Alignment.End) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     TravelIcon(mode, p.text, p.bg, 16.dp)
-                    Txt(Fmt.duration(travel * 60_000L), 14, FontWeight.Bold)
+                    Txt(Fmt.duration(travel * 60_000L), 14, FontWeight.Bold, color = if (hi == 0) p.accentText else p.text)
                 }
-                Txt(Mosques.fmtDist(d), 12, color = p.sub)
+                Txt(Mosques.fmtDist(d), 12, if (hi == 1) FontWeight.SemiBold else FontWeight.Normal, color = if (hi == 1) p.accentText else p.sub)
             }
         }
         if (!Places.isPlace(m)) {

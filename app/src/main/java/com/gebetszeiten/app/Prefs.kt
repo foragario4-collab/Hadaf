@@ -198,6 +198,11 @@ object Prefs {
         get() = sp.getInt("sortMode", 0)
         set(v) = edit { putInt("sortMode", v) }
 
+    /** „Nach Nähe“: 0 = nach Zeit (Fahr-/Gehzeit), 1 = nach km */
+    var nearBy: Int
+        get() = sp.getInt("nearBy", 0)
+        set(v) = edit { putInt("nearBy", v) }
+
     /** 0 = runder Kompass, 1 = eckige Leiste mit Karte */
     var compassStyle: Int
         get() = sp.getInt("compassStyle", 0)
