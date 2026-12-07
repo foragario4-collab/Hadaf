@@ -114,5 +114,10 @@ adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb pull /sdcard/u.xml
 for k in 2 3 4 5; do adb shell input swipe 450 620 450 300 250; shot "widgets-host$k" 2; done
 (adb shell input swipe 450 640 450 380 2500 &) ; sleep 0.6; for i in 1 2 3 4 5 6; do adb exec-out screencap -p > shots/anim-$i.png; done
 adb shell input swipe 450 300 450 620 250; shot "widgets-host6" 2
+# schnell hintereinander wischen (Fehlerbild „buggt bei schnellem Wischen“)
+for i in 1 2 3 4 5 6; do adb shell input swipe 450 620 450 300 90; done; adb exec-out screencap -p > shots/fast-0.png
+sleep 0.4; adb exec-out screencap -p > shots/fast-1.png
+sleep 1.5; adb exec-out screencap -p > shots/fast-2.png
+for i in 1 2 3 4 5 6; do adb shell input swipe 450 300 450 620 90; done; sleep 3; adb exec-out screencap -p > shots/fast-3.png
 adb logcat -d -v brief 2>/dev/null | grep -iE "HadafW|AppWidget|RemoteViews|InflateException|Caused by|Exception|PendingIntent|BroadcastQueue" | tail -120 > shots/widget-log.txt || true
 ls -la shots
