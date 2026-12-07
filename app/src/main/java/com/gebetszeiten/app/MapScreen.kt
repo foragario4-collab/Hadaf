@@ -510,11 +510,14 @@ fun MapScreen(v: Int) {
                 // Filter
                 Row(
                     Modifier.fillMaxWidth().glassBar(mapHaze, RoundedCornerShape(20.dp)).padding(3.dp),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    FilterSeg(t("f_mosques"), "Moschee", Color(0xFF13917C), Prefs.showMosques) { Prefs.showMosques = it; Widgets.updateAll(ctx) }
-                    FilterSeg(t("f_prayer"), Places.CAT_PRAYER, Color(0xFF5E5CE6), Prefs.showPrayer) { Prefs.showPrayer = it; Widgets.updateAll(ctx) }
-                    FilterSeg(t("f_wudu"), Places.CAT_WUDU, Color(0xFF0A84FF), Prefs.showWudu) { Prefs.showWudu = it; Widgets.updateAll(ctx) }
+                    // Breite nach Textlänge verteilt, damit alles gut lesbar in die Leiste passt; Trennstriche wie bei den Knöpfen
+                    FilterSeg(t("f_mosques"), "Moschee", Color(0xFF13917C), Prefs.showMosques, 1f) { Prefs.showMosques = it; Widgets.updateAll(ctx) }
+                    BarDivider()
+                    FilterSeg(t("f_prayer"), Places.CAT_PRAYER, Color(0xFF5E5CE6), Prefs.showPrayer, 1.22f) { Prefs.showPrayer = it; Widgets.updateAll(ctx) }
+                    BarDivider()
+                    FilterSeg(t("f_wudu"), Places.CAT_WUDU, Color(0xFF0A84FF), Prefs.showWudu, 0.78f) { Prefs.showWudu = it; Widgets.updateAll(ctx) }
                 }
                 // Live-Radar links, Hinzufügen · Standort · Neu laden rechts – alles in einer Leiste
                 Row(
@@ -528,7 +531,7 @@ fun MapScreen(v: Int) {
                             contentAlignment = Alignment.Center
                         ) { BarIcon("radar", Color.White, 16.dp) }
                         Box(Modifier.width(7.dp))
-                        Txt(t("radar"), 14, FontWeight.SemiBold, maxLines = 1)
+                        Txt(t("radar"), 15, FontWeight.SemiBold, maxLines = 1)
                         Box(Modifier.width(10.dp))
                         IosSwitch(Prefs.radar) { on ->
                             if (on && !Prefs.radarExplained) {
@@ -546,7 +549,7 @@ fun MapScreen(v: Int) {
                                 RadarService.stop(ctx)
                             }
                         }
-                        Box(Modifier.width(8.dp))
+                        Spacer(Modifier.weight(1f))
                     }
                     BarDivider()
                     BarButton("plus", accentBlue(p), Modifier.weight(1f)) { chooseAdd = true }
@@ -1168,17 +1171,17 @@ private fun Modifier.glassBar(haze: dev.chrisbanes.haze.HazeState, shape: androi
 
 /** Ein Filter in der Filterleiste (gleich breit, mittig). */
 @Composable
-private fun RowScope.FilterSeg(label: String, category: String, color: Color, on: Boolean, onChange: (Boolean) -> Unit) {
+private fun RowScope.FilterSeg(label: String, category: String, color: Color, on: Boolean, w: Float, onChange: (Boolean) -> Unit) {
     val p = LocalPal.current
     Row(
-        Modifier.weight(1f).clip(RoundedCornerShape(17.dp)).tap(scale = 0.94f) { onChange(!on) }.padding(vertical = 6.dp, horizontal = 2.dp),
+        Modifier.weight(w).clip(RoundedCornerShape(17.dp)).tap(scale = 0.94f) { onChange(!on) }.padding(vertical = 7.dp, horizontal = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
     ) {
-        if (on) KindIcon(category, 18.dp)
-        else Box(Modifier.size(18.dp).border(1.5.dp, color, CircleShape))
-        Box(Modifier.width(5.dp))
-        Txt(label, 13, FontWeight.SemiBold, if (on) p.text else p.sub, maxLines = 1)
+        if (on) KindIcon(category, 20.dp)
+        else Box(Modifier.size(20.dp).border(1.5.dp, color, CircleShape))
+        Box(Modifier.width(6.dp))
+        Txt(label, 15, FontWeight.SemiBold, if (on) p.text else p.sub, maxLines = 1)
     }
 }
 
