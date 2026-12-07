@@ -143,6 +143,7 @@ fun BoxScope.MosqueBottomSheet(
     lng: Double,
     now: Long,
     status: String?,
+    gpsOff: Boolean = false,
     onPick: (Mosque) -> Unit,
     onClose: () -> Unit,
     onEdit: (Mosque) -> Unit,
@@ -422,6 +423,10 @@ fun BoxScope.MosqueBottomSheet(
                         }
                     } else if (status != null || sorted.isEmpty()) {
                         Txt(status ?: t("none_loaded"), 15, FontWeight.Medium, p.sub, maxLines = 1, align = TextAlign.Center)
+                    } else if (gpsOff) {
+                        // Standort aus: ehrlich sagen, um welchen Ort herum gesucht wird
+                        Txt(t("places_in", Prefs.place.substringBefore(",").trim()), 16, FontWeight.SemiBold, maxLines = 1, align = TextAlign.Center)
+                        Txt(t("gps_off_around"), 13, color = p.sub, maxLines = 1, align = TextAlign.Center)
                     } else {
                         Txt(t("n_places", sorted.size), 16, FontWeight.SemiBold, maxLines = 1, align = TextAlign.Center)
                         Txt(t("count_split", mCount, oCount), 13, color = p.sub, maxLines = 1, align = TextAlign.Center)

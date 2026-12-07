@@ -73,6 +73,11 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.border
+import dev.chrisbanes.haze.hazeChild
+import dev.chrisbanes.haze.haze
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -437,13 +442,14 @@ fun MapScreen(v: Int) {
 
     Box(Modifier.fillMaxSize()) {
         // ---------- Karte ----------
+        val mapHaze = remember { dev.chrisbanes.haze.HazeState() }
         Box(
             Modifier
                 .fillMaxSize()
                 .background(p.card)
         ) {
             AndroidView(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().haze(state = mapHaze),
                 factory = { c ->
                     MapLibre.getInstance(c)
                     MapView(c, org.maplibre.android.maps.MapLibreMapOptions.createFromAttributes(c).textureMode(true)).apply {
@@ -495,87 +501,99 @@ fun MapScreen(v: Int) {
                 }
             )
 
-            // Lade-Hinweis, damit man sieht, dass die App arbeitet und nicht hängt
-            val busyText = when {
-                !gpsOn -> t("gps_off_pill")
-                locating -> t("gps_searching")
-                else -> null
-            }
-            androidx.compose.animation.AnimatedVisibility(
-                visible = busyText != null,
-                modifier = Modifier.align(Alignment.TopCenter).padding(top = 104.dp),
-                enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.slideInVertically { -it },
-                exit = androidx.compose.animation.fadeOut()
-            ) {
-                Row(
-                    Modifier
-                        .shadow(6.dp, RoundedCornerShape(18.dp))
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(if (!gpsOn) Color(0xF2FF9500) else Color(0xF21C1C1E))
-                        .tap(enabled = !gpsOn) { Loc.openSettings(ctx) }
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (gpsOn) androidx.compose.material3.CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp), color = Color.White, strokeWidth = 2.dp,
-                        trackColor = Color.White.copy(alpha = 0.25f)
-                    ) else GlyphIcon(Glyph.ROUTE, Color.White, 16.dp)
-                    Box(Modifier.size(8.dp))
-                    Txt(busyText ?: "", 13, FontWeight.SemiBold, Color.White, maxLines = 1)
-                }
-            }
-
-            // Oben: Filter Moscheen / Gebetsplätze / Wudu
-            Row(
-                Modifier
-                    .align(Alignment.TopStart)
-                    .padding(start = 10.dp, top = 10.dp, end = 64.dp)
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                FilterChip(t("f_mosques"), Color(0xFF13917C), Prefs.showMosques) { Prefs.showMosques = it; Widgets.updateAll(ctx) }
-                FilterChip(t("f_prayer"), Color(0xFF5E5CE6), Prefs.showPrayer) { Prefs.showPrayer = it; Widgets.updateAll(ctx) }
-                FilterChip(t("f_wudu"), Color(0xFF0A84FF), Prefs.showWudu) { Prefs.showWudu = it; Widgets.updateAll(ctx) }
-            }
-
-            // Radar
-            Row(
-                Modifier
-                    .align(Alignment.TopStart)
-                    .padding(start = 10.dp, top = 56.dp)
-                    .shadow(4.dp, RoundedCornerShape(14.dp))
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(p.card.copy(alpha = 0.96f))
-                    .padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Txt(t("radar"), 14, FontWeight.SemiBold)
-                IosSwitch(Prefs.radar) { on ->
-                    if (on && !Prefs.radarExplained) {
-                        showRadarInfo = true
-                    } else if (on) {
-                        if (permOk) {
-                            Prefs.radar = true
-                            if (!RadarService.start(ctx)) Prefs.radar = false
-                        } else {
-                            perm.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-                        }
-                    } else {
-                        Prefs.radar = false
-                        RadarService.stop(ctx)
-                    }
-                }
-            }
-
-            // Oben rechts: Standort + Neu laden
+            // Oben: zwei Glas-Leisten (Filter · Live-Radar + Knöpfe), darunter Hinweis „Standort ist aus“
             Column(
-                Modifier.align(Alignment.TopEnd).padding(10.dp),
+                Modifier.align(Alignment.TopStart).fillMaxWidth().padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                MapButton("+") { chooseAdd = true }
-                MapButton("➤") { locate(true) }
-                MapButton("↻") { load(true) }
+                // Filter
+                Row(
+                    Modifier.fillMaxWidth().glassBar(mapHaze, RoundedCornerShape(20.dp)).padding(3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    FilterSeg(t("f_mosques"), "Moschee", Color(0xFF13917C), Prefs.showMosques) { Prefs.showMosques = it; Widgets.updateAll(ctx) }
+                    FilterSeg(t("f_prayer"), Places.CAT_PRAYER, Color(0xFF5E5CE6), Prefs.showPrayer) { Prefs.showPrayer = it; Widgets.updateAll(ctx) }
+                    FilterSeg(t("f_wudu"), Places.CAT_WUDU, Color(0xFF0A84FF), Prefs.showWudu) { Prefs.showWudu = it; Widgets.updateAll(ctx) }
+                }
+                // Live-Radar links, Hinzufügen · Standort · Neu laden rechts – alles in einer Leiste
+                Row(
+                    Modifier.fillMaxWidth().glassBar(mapHaze, RoundedCornerShape(20.dp)).padding(start = 5.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier.size(24.dp).clip(CircleShape).background(if (Prefs.radar) Color(0xFF34C759) else Color(0xFF8E8E93)),
+                            contentAlignment = Alignment.Center
+                        ) { BarIcon("radar", Color.White, 16.dp) }
+                        Box(Modifier.width(7.dp))
+                        Txt(t("radar"), 14, FontWeight.SemiBold, maxLines = 1, modifier = Modifier.weight(1f))
+                        IosSwitch(Prefs.radar) { on ->
+                            if (on && !Prefs.radarExplained) {
+                                showRadarInfo = true
+                            } else if (on) {
+                                if (permOk) {
+                                    Prefs.radar = true
+                                    if (!RadarService.start(ctx)) Prefs.radar = false
+                                } else {
+                                    perm.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                                }
+                            } else {
+                                Prefs.radarByAuto = false
+                                Prefs.radar = false
+                                RadarService.stop(ctx)
+                            }
+                        }
+                        Box(Modifier.width(8.dp))
+                    }
+                    BarDivider()
+                    BarButton("plus", accentBlue(p)) { chooseAdd = true }
+                    BarDivider()
+                    BarButton(if (gpsOn) "loc" else "locOff", if (gpsOn) accentBlue(p) else p.sub) { if (gpsOn) locate(true) else Loc.openSettings(ctx) }
+                    BarDivider()
+                    BarButton("refresh", accentBlue(p)) { load(true) }
+                }
+                // Standort aus: saubere Karte zum Einschalten
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = !gpsOn,
+                    enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.expandVertically(),
+                    exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkVertically()
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().glassBar(mapHaze, RoundedCornerShape(16.dp))
+                            .tap { Loc.openSettings(ctx) }
+                            .padding(horizontal = 10.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            Modifier.size(30.dp).clip(RoundedCornerShape(9.dp)).background(Color(0xFFFF9500)),
+                            contentAlignment = Alignment.Center
+                        ) { BarIcon("pin", Color.White, 18.dp) }
+                        Box(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Txt(t("gps_off_title"), 14, FontWeight.SemiBold, maxLines = 1)
+                            Txt(t("gps_off_sub"), 12, color = p.sub, maxLines = 1)
+                        }
+                        BarIcon("chev", p.sub, 18.dp)
+                    }
+                }
+                // Standort wird gesucht: kleiner Hinweis mit Ladekreis
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = gpsOn && locating,
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                    enter = androidx.compose.animation.fadeIn(),
+                    exit = androidx.compose.animation.fadeOut()
+                ) {
+                    Row(
+                        Modifier.glassBar(mapHaze, RoundedCornerShape(16.dp)).padding(horizontal = 12.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        androidx.compose.material3.CircularProgressIndicator(
+                            modifier = Modifier.size(14.dp), color = p.sub, strokeWidth = 2.dp, trackColor = p.line
+                        )
+                        Box(Modifier.width(8.dp))
+                        Txt(t("gps_searching"), 13, FontWeight.Medium, p.sub, maxLines = 1)
+                    }
+                }
             }
 
             val sel = selected
@@ -597,7 +615,7 @@ fun MapScreen(v: Int) {
                 }
             } else {
                 MosqueBottomSheet(
-                    mosques = visible, selected = sel, lat = myLat, lng = myLng, now = now, status = status,
+                    mosques = visible, selected = sel, lat = myLat, lng = myLng, now = now, status = status, gpsOff = !gpsOn,
                     onPick = { m ->
                         selected = m
                         mapRef?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(m.lat, m.lng), 14.5))
@@ -1118,5 +1136,82 @@ private fun FilterChip(label: String, color: Color, on: Boolean, onChange: (Bool
         }
         Box(Modifier.size(6.dp))
         Txt(label, 14, FontWeight.SemiBold, if (on) p.text else p.sub, maxLines = 1)
+    }
+}
+
+
+/** Glas wie die Leiste unten: Karte dahinter weichgezeichnet und getönt, feiner Rand, weicher Schatten. */
+@Composable
+private fun Modifier.glassBar(haze: dev.chrisbanes.haze.HazeState, shape: androidx.compose.ui.graphics.Shape): Modifier {
+    val p = LocalPal.current
+    val tint = if (p.dark) Color(0x991C1C1E) else Color(0xA6FFFFFF)
+    val fallback = if (p.dark) Color(0xEB1C1C1E) else Color(0xF2FFFFFF)
+    val rim = if (p.dark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.08f)
+    return this
+        .shadow(8.dp, shape, ambientColor = Color.Black.copy(alpha = 0.18f), spotColor = Color.Black.copy(alpha = 0.22f))
+        .clip(shape)
+        .hazeChild(
+            state = haze,
+            style = dev.chrisbanes.haze.HazeStyle(
+                backgroundColor = p.card,
+                tints = listOf(dev.chrisbanes.haze.HazeTint(tint)),
+                blurRadius = 18.dp,
+                noiseFactor = 0.03f,
+                fallbackTint = dev.chrisbanes.haze.HazeTint(fallback)
+            )
+        )
+        .border(0.5.dp, rim, shape)
+}
+
+/** Ein Filter in der Filterleiste (gleich breit, mittig). */
+@Composable
+private fun RowScope.FilterSeg(label: String, category: String, color: Color, on: Boolean, onChange: (Boolean) -> Unit) {
+    val p = LocalPal.current
+    Row(
+        Modifier.weight(1f).clip(RoundedCornerShape(17.dp)).tap(scale = 0.94f) { onChange(!on) }.padding(vertical = 6.dp, horizontal = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
+    ) {
+        if (on) KindIcon(category, 18.dp)
+        else Box(Modifier.size(18.dp).border(1.5.dp, color, CircleShape))
+        Box(Modifier.width(5.dp))
+        Txt(label, 13, FontWeight.SemiBold, if (on) p.text else p.sub, maxLines = 1)
+    }
+}
+
+@Composable
+private fun BarDivider() {
+    val p = LocalPal.current
+    Box(Modifier.width(0.5.dp).height(22.dp).background(if (p.dark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.10f)))
+}
+
+@Composable
+private fun BarButton(icon: String, color: Color, onClick: () -> Unit) {
+    Box(Modifier.size(42.dp, 36.dp).clip(RoundedCornerShape(10.dp)).tap(onClick = onClick), contentAlignment = Alignment.Center) {
+        BarIcon(icon, color, 20.dp)
+    }
+}
+
+/** Kleine Symbole der Karten-Leisten (24er-Raster). */
+@Composable
+private fun BarIcon(kind: String, color: Color, size: androidx.compose.ui.unit.Dp) {
+    androidx.compose.foundation.Canvas(Modifier.size(size)) {
+        val k = this.size.width / 24f
+        fun path(d: String) = androidx.compose.ui.graphics.vector.PathParser().parsePathString(d).toPath()
+        val stroke = { w: Float -> androidx.compose.ui.graphics.drawscope.Stroke(width = w * k, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round) }
+        scale(k, k, pivot = androidx.compose.ui.geometry.Offset.Zero) {
+            when (kind) {
+                "plus" -> drawPath(path("M12 5v14M5 12h14"), color, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.4f, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                "loc", "locOff" -> drawPath(path("M21 3L3 10.5l7.5 2.9L13.5 21z"), color)
+                "refresh" -> drawPath(path("M19 12a7 7 0 1 1-2.05-4.95M19 4v4h-4"), color, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.2f, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                "radar" -> {
+                    drawCircle(color, 2.6f, androidx.compose.ui.geometry.Offset(12f, 12f))
+                    drawPath(path("M6.5 6.5a7.8 7.8 0 0 0 0 11M17.5 6.5a7.8 7.8 0 0 1 0 11"), color, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2f, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                }
+                "pin" -> drawPath(path("M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"), color)
+                "chev" -> drawPath(path("M9 6l6 6-6 6"), color, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.4f, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+            }
+            if (kind == "locOff") drawLine(color, androidx.compose.ui.geometry.Offset(4f, 20f), androidx.compose.ui.geometry.Offset(20f, 4f), strokeWidth = 2f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        }
     }
 }
