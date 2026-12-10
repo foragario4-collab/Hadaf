@@ -413,6 +413,12 @@ fun SettingsScreen(v: Int, onBack: () -> Unit = {}) {
                             ToggleRow(Kind.MIDNIGHT.label, Prefs.wMidnight) { Prefs.wMidnight = it; Widgets.updateAll(ctx) }
                             ToggleRow(Kind.LAST_THIRD.label, Prefs.wThird) { Prefs.wThird = it; Widgets.updateAll(ctx) }
                         }
+                        // Nachtanzeige (Bildschirmschoner beim Laden)
+                        Section(t("dream_sec"), footer = t("dream_foot")) {
+                            ButtonRow(t("dream_open"), first = true) {
+                                try { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_DREAM_SETTINGS)) } catch (e: Exception) { }
+                            }
+                        }
                         // Inhalt der Widget-Stapel
                         for (slim in listOf(false, true)) {
                             Section(t(if (slim) "st_stack_slim" else "st_stack"), footer = if (slim) null else t("stack_footer")) {

@@ -107,6 +107,11 @@ adb shell am start -n $PKG/.WidgetPreviewActivity --es kinds "8,9,5,4"; shot "wi
 adb shell am start -n $PKG/.WidgetPreviewActivity --es kinds "1,2,3,7"; shot "widgets-2" 8
 adb shell am start -n $PKG/.WidgetPreviewActivity --es kinds "12,13"; shot "widgets-sun" 8
 adb shell am start -n $PKG/.WidgetPreviewActivity --es kinds "8,9,3" --ez stack true; shot "widgets-3" 8
+# Nachtanzeige (Bildschirmschoner) starten und festhalten
+adb shell settings put secure screensaver_enabled 1
+adb shell settings put secure screensaver_components $PKG/.NightDream
+adb shell am start -n com.android.systemui/.Somnambulator; shot "nacht" 6
+adb shell input keyevent KEYCODE_WAKEUP; adb shell input keyevent KEYCODE_MENU; sleep 2
 adb shell appwidget grantbind --package $PKG --user 0 || true
 adb shell am start -n $PKG/.WidgetPreviewActivity --ez host true; shot "widgets-host" 15
 adb shell input swipe 450 620 450 300 250; shot "widgets-host-a" 2

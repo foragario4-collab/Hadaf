@@ -190,6 +190,15 @@
         <service android:name=".StackService" android:exported="false"
             android:permission="android.permission.BIND_REMOTEVIEWS" />
 
+        <service android:name=".NightDream" android:exported="true"
+            android:label="Hadaf Nachtanzeige"
+            android:permission="android.permission.BIND_DREAM_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.dreams.DreamService" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </service>
+
         <activity android:name=".RouteActivity" android:exported="false"
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:excludeFromRecents="true" android:noHistory="true" android:taskAffinity="" />
