@@ -149,6 +149,7 @@ class AodActivity : Activity() {
     }
 
     override fun onPause() {
+        android.util.Log.i("HadafAod", "pause")
         visible = false
         handler.removeCallbacks(tick)
         handler.removeCallbacks(nearOff)
@@ -157,7 +158,18 @@ class AodActivity : Activity() {
     }
 
 
+    override fun finish() {
+        android.util.Log.i("HadafAod", "finish", Throwable())
+        super.finish()
+    }
+
+    override fun onStop() {
+        android.util.Log.i("HadafAod", "stop finishing=$isFinishing")
+        super.onStop()
+    }
+
     override fun onDestroy() {
+        android.util.Log.i("HadafAod", "destroy finishing=$isFinishing")
         if (current === this) current = null
         try { unregisterReceiver(unlocked) } catch (e: Exception) { }
         view = null

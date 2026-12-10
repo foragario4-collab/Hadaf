@@ -123,7 +123,7 @@ adb shell input keyevent KEYCODE_SLEEP; sleep 6
 adb shell dumpsys power | grep -iE "mWakefulness=|Display Power" | head -3 || true
 shot "aod-aus" 1
 adb shell dumpsys activity activities | grep -i "aodactivity" | head -3 || true
-adb logcat -d | grep -iE "HadafAod|AodActivity|Background activity|BAL|FullScreenIntent|LiveService" | tail -40 || true
+adb logcat -d | grep -iE -A8 "HadafAod|AodActivity|wm_finish|am_finish" | tail -120 || true
 adb shell dumpsys notification --noredact | grep -iE "pkg=com.gebetszeiten|id=9[05]|fullscreen" | head -10 || true
 adb shell input keyevent KEYCODE_WAKEUP; sleep 2
 shot "aod-wach" 1
