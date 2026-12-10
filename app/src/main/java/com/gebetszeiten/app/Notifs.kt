@@ -420,6 +420,10 @@ object Notifs {
      * Dafür ist es keine Live-Mitteilung mehr (kein Chip, auf dem Always-on-Display nur als Symbol).
      */
     fun bigView(ctx: Context, b: Notification.Builder, label: String, msLeft: Long) {
+        // Bildschirm aus (Always-on-Display): normale Live-Mitteilung, nur die zeigt Android dort an.
+        // Sobald der Bildschirm angeht (Sperrbildschirm), kommt wieder die große Zeit.
+        val on = try { ctx.getSystemService(android.os.PowerManager::class.java)?.isInteractive != false } catch (e: Exception) { true }
+        if (!on) return
         val mins = ((msLeft + 59_999L) / 60_000L).coerceAtLeast(0)
         val time = if (mins >= 60) "${mins / 60}:${"%02d".format(mins % 60)}" else "$mins Min"
         val rv = android.widget.RemoteViews(ctx.packageName, R.layout.notif_live_big)

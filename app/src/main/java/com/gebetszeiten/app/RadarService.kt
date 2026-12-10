@@ -59,6 +59,14 @@ class RadarService : Service(), LocationListener {
         }
     }
 
+    private var screenReg = false
+    private val screen = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) {
+            handler.removeCallbacks(tick)
+            tick.run()
+        }
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -91,6 +99,14 @@ class RadarService : Service(), LocationListener {
         }
         getSystemService(NotificationManager::class.java)?.cancel(ALERT_ID)
         startUpdates()
+        if (!screenReg) {
+            screenReg = true
+            try {
+                registerReceiver(screen, android.content.IntentFilter().apply {
+                    addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF)
+                })
+            } catch (e: Exception) { }
+        }
         handler.removeCallbacks(tick)
         handler.postDelayed(tick, 60_000L)
         return START_STICKY
@@ -347,12 +363,12 @@ class RadarService : Service(), LocationListener {
             if (leave > now) b.setContentTitle(Notifs.bigTitle(t("n_leave_in", "").trim(), leave - now)).setWhen(leave)
             else b.setContentTitle(Notifs.bigTitle(t("w_x_in", tLabel), eTarget - now)).setWhen(eTarget)
             b.setShowWhen(false).setUsesChronometer(false)
+            b.setContentText(null)
+            b.setStyle(null)
             if (Prefs.bigNotif) {
                 if (leave > now) Notifs.bigView(this, b, t("n_leave_in", "").trim(), leave - now)
                 else Notifs.bigView(this, b, t("w_x_in", tLabel), eTarget - now)
             }
-            b.setContentText(null)
-            b.setStyle(null)
             Notifs.setChip(b, if (leave > now) t("c_leave") + " " + Fmt.time(leave) else Notifs.chipText(next, next.at - now))
         } else {
             Notifs.applyLiveStyle(b, pct, Notifs.chipText(next, next.at - now))
@@ -366,6 +382,7 @@ class RadarService : Service(), LocationListener {
 
     override fun onDestroy() {
         handler.removeCallbacks(tick)
+        if (screenReg) try { unregisterReceiver(screen) } catch (e: Exception) { }
         try {
             lm?.removeUpdates(this)
         } catch (e: Exception) {

@@ -73,7 +73,9 @@ class LiveService : Service() {
         if (!started) {
             started = true
             try {
-                registerReceiver(screenOn, IntentFilter(Intent.ACTION_SCREEN_ON))
+                registerReceiver(screenOn, IntentFilter().apply {
+                    addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF)
+                })
             } catch (e: Exception) {
             }
         }
