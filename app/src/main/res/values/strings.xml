@@ -1,5 +1,7 @@
 <resources>
     <string name="app_name">Hadaf</string>
+    <string name="widget_w12_desc">Countdown mit Sonnenbahn und allen Gebeten – auch für den Sperrbildschirm</string>
+    <string name="widget_w13_desc">Sonnenbahn mit Countdown und der nächsten Moschee – auch für den Sperrbildschirm</string>
     <string name="widget_w9_desc">Nächste Moschee in einer Zeile, mit Route-Knopf</string>
     <string name="widget_stack_desc">Mehrere Hadaf-Widgets auf einem Platz – hoch- oder runterwischen</string>
     <string name="widget_stack_slim_desc">Schmale Hadaf-Widgets auf einem Platz – hoch- oder runterwischen</string>

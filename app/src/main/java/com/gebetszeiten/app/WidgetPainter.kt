@@ -5,6 +5,10 @@ import android.graphics.Bitmap
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Paint
+import kotlin.math.sin
+import kotlin.math.cos
+import kotlin.math.PI
+import android.graphics.DashPathEffect
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
@@ -270,6 +274,8 @@ internal object WidgetPainter {
             7 -> w7(pen, w, h, chn, now, base.frosted)
             8 -> w8(pen, w, h, fav, now, base.frosted)
             9 -> w9(pen, w, h, fav, now)
+            12 -> w12(pen, w, h, chn, now)
+            13 -> w13(pen, w, h, chn, fav, now)
         }
         return out
     }
@@ -477,6 +483,202 @@ internal object WidgetPainter {
         pen.fit(dl, pd, w - 28f * u, 8f)
         pen.text(dl, cx, y, pd, 1, shadows = SH_IN); y += pen.lineH(pd) + 8f * u
         favBody(pen, w, y, fav, now, frosted)
+    }
+
+    // ---------- Sonnenbahn (4×2, auch für den Sperrbildschirm) ----------
+
+    /** Tagesbogen: Fortschritt (0..1), Gebete als Punkte (Lage 0..1), Nacht?, Gebetszeile und welches davon als nächstes kommt. */
+    private class DayArc(val prog: Float, val dots: List<Float>, val night: Boolean, val row: List<Ev>, val nextIdx: Int)
+
+    private fun dayArc(chn: Chain, now: Long): DayArc {
+        val pr = chn.ch.filter { it.kind.prayer }
+        val fajr = pr.lastOrNull { it.kind == Kind.FAJR && it.at <= now }
+        val dayEvs = fajr?.let { f ->
+            val after = pr.filter { it.at >= f.at }
+            listOf(Kind.FAJR, Kind.DHUHR, Kind.ASR, Kind.MAGHRIB, Kind.ISHA).mapNotNull { k -> after.firstOrNull { it.kind == k } }
+        }
+        val isha = dayEvs?.lastOrNull()?.takeIf { it.kind == Kind.ISHA }
+        if (fajr != null && isha != null && now <= isha.at && dayEvs.size == 5) {
+            val span = (isha.at - fajr.at).toFloat().coerceAtLeast(1f)
+            val dots = dayEvs.map { ((it.at - fajr.at) / span).coerceIn(0f, 1f) }
+            val ni = dayEvs.indexOfFirst { it.at > now }.coerceAtLeast(0)
+            return DayArc(((now - fajr.at) / span).coerceIn(0f, 1f), dots, false, dayEvs, ni)
+        }
+        // Nacht: von Isha bis Fajr; die Zeile zeigt schon den kommenden Tag
+        val prevIsha = pr.lastOrNull { it.kind == Kind.ISHA && it.at <= now }
+        val nextFajr = pr.firstOrNull { it.kind == Kind.FAJR && it.at > now }
+        val prog = if (prevIsha != null && nextFajr != null)
+            ((now - prevIsha.at).toFloat() / (nextFajr.at - prevIsha.at).toFloat().coerceAtLeast(1f)).coerceIn(0f, 1f) else 0.5f
+        val row = (nextFajr?.let { f -> pr.filter { it.at >= f.at } } ?: pr.filter { it.at > now }).take(5)
+        return DayArc(prog, listOf(0f, 1f), true, row, 0)
+    }
+
+    /** Flache Sonnenbahn (halbe Ellipse) mit Horizont, Gebetspunkten und Sonne bzw. Mond. */
+    private fun sunArc(pen: Pen, cx: Float, cy: Float, rx: Float, ry: Float, a: DayArc, accent: Int, horizon: Boolean) {
+        val u = pen.u
+        val c = pen.c
+        fun px(t: Float) = cx - rx * cos(PI * t).toFloat()
+        fun py(t: Float) = cy - ry * sin(PI * t).toFloat()
+        fun path(t0: Float, t1: Float): Path {
+            val p = Path(); val n = 48
+            for (i in 0..n) { val t = t0 + (t1 - t0) * i / n; if (i == 0) p.moveTo(px(t), py(t)) else p.lineTo(px(t), py(t)) }
+            return p
+        }
+        val st = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
+        if (horizon) {
+            st.color = 0x2EFFFFFF; st.strokeWidth = u
+            c.drawLine(cx - rx - 12f * u, cy, cx + rx + 12f * u, cy, st)
+        }
+        st.color = 0x38FFFFFF; st.strokeWidth = 2.5f * u
+        st.pathEffect = DashPathEffect(floatArrayOf(0.1f, 6f * u), 0f)
+        c.drawPath(path(0f, 1f), st)
+        st.pathEffect = null
+        st.color = accent; st.strokeWidth = 3f * u
+        if (a.prog > 0.004f) c.drawPath(path(0f, a.prog), st)
+        val dot = Paint(Paint.ANTI_ALIAS_FLAG)
+        for (t in a.dots) {
+            dot.color = if (t <= a.prog) accent else 0x99FFFFFF.toInt()
+            c.drawCircle(px(t), py(t), 3f * u, dot)
+        }
+        val sx = px(a.prog); val sy = py(a.prog)
+        if (!a.night) {
+            dot.color = 0x38FFD27A; c.drawCircle(sx, sy, 12f * u, dot)
+            dot.color = 0xFFFFD27A.toInt(); c.drawCircle(sx, sy, 6.5f * u, dot)
+        } else {
+            // Mondsichel
+            val outer = Path().apply { addCircle(sx, sy, 7.5f * u, Path.Direction.CW) }
+            val inner = Path().apply { addCircle(sx + 3.6f * u, sy - 2.6f * u, 6.4f * u, Path.Direction.CW) }
+            outer.op(inner, Path.Op.DIFFERENCE)
+            dot.color = 0xFFE8ECFF.toInt(); c.drawPath(outer, dot)
+        }
+    }
+
+    /** Zeile mit allen Gebeten des Tages, das nächste in Grün. */
+    private fun prayerRow(pen: Pen, x0: Float, x1: Float, top: Float, a: DayArc): Float {
+        val u = pen.u
+        val n = a.row.size.coerceAtLeast(1)
+        val colW = (x1 - x0) / n
+        val pn = pen.paint(10.5f, 600, 0xBFFFFFFF.toInt())
+        val pt = pen.paint(12.5f, 700, 0xBFFFFFFF.toInt(), tnum = true)
+        val gn = pen.paint(10.5f, 600, GREEN)
+        val gt = pen.paint(12.5f, 700, GREEN, tnum = true)
+        a.row.forEachIndexed { i, e ->
+            val on = i == a.nextIdx
+            val cx = x0 + colW * (i + 0.5f)
+            val nm = e.shortTitle
+            val a1 = if (on) gn else pn; val a2 = if (on) gt else pt
+            pen.fit(nm, a1, colW - 2f * u, 8f)
+            pen.text(nm, cx, top, a1, 1, shadows = SH_IN)
+            pen.text(Fmt.time(e.at), cx, top + pen.lineH(a1), a2, 1, shadows = SH_IN)
+        }
+        return pen.lineH(pn) + pen.lineH(pt)
+    }
+
+    private fun soonAccent(chn: Chain, now: Long) = if (chn.next.at - now in 0..10 * 60_000L) 0xFFFFB38A.toInt() else GREEN
+
+    /** W12 · Sonnenbahn 4×2: Countdown groß, Uhrzeit rechts, darunter die Sonnenbahn und alle Gebete. */
+    private fun w12(pen: Pen, w: Int, h: Int, chn: Chain, now: Long) {
+        val u = pen.u
+        val pad = 16f * u
+        val a = dayArc(chn, now)
+        val pl = pen.paint(10.5f, 700, 0xD9FFFFFF.toInt(), ls = 0.08f)
+        val pb = pen.paint(44f, 600, WHITE, tnum = true)
+        val pm = pen.paint(22f, 600, WHITE, tnum = true)
+        val ps = pen.paint(11.5f, 400, 0xD9FFFFFF.toInt(), tnum = true)
+        val lab = t("w_x_in", chn.next.shortTitle).uppercase()
+        val cdt = cd(chn.next.at - now)
+        var y = 12f * u
+        pen.text(lab, pad, y, pl, shadows = SH_IN)
+        pen.text(t("w_at").uppercase(), w - pad, y, pl, 2, shadows = SH_IN)
+        y += pen.lineH(pl)
+        val bigTop = y
+        pen.fit(cdt, pb, w * 0.55f, 26f)
+        pen.text(cdt, pad, bigTop, pb, tight = true, shadows = SH_IN)
+        pen.text(Fmt.time(chn.next.at), w - pad, bigTop, pm, 2, shadows = SH_IN)
+        val since = t("w_since_at", chn.cur.shortTitle, Fmt.time(chn.cur.at))
+        pen.fit(since, ps, w * 0.4f, 8f)
+        pen.text(since, w - pad, bigTop + pen.lineH(pm), ps, 2, shadows = SH_IN)
+        val topBottom = bigTop + pb.textSize + 2f * u
+        // Gebetszeile unten
+        val rowH = pen.lineH(pen.paint(10.5f, 600, WHITE)) + pen.lineH(pen.paint(12.5f, 700, WHITE))
+        val rowTop = h - 10f * u - rowH
+        prayerRow(pen, pad - 4f * u, w - pad + 4f * u, rowTop, a)
+        // Sonnenbahn dazwischen
+        val cy = rowTop - 5f * u
+        val ry = (cy - topBottom + 6f * u).coerceIn(14f * u, 40f * u)
+        sunArc(pen, w / 2f, cy, w / 2f - 30f * u, ry, a, soonAccent(chn, now), horizon = true)
+    }
+
+    /** W13 · Sonnenbahn + nächste Moschee 4×2: links Countdown mit kleiner Sonnenbahn, rechts Moschee mit Route. */
+    private fun w13(pen: Pen, w: Int, h: Int, chn: Chain, fav: Fav?, now: Long) {
+        val u = pen.u
+        val pad = 12f * u
+        val a = dayArc(chn, now)
+        val half = (w - 2f * pad - 10f * u) / 2f
+        // links
+        val lx = pad + 4f * u
+        val pl = pen.paint(10.5f, 700, 0xD9FFFFFF.toInt(), ls = 0.08f)
+        val pb = pen.paint(44f, 600, WHITE, tnum = true)
+        val ps = pen.paint(11.5f, 400, 0xD9FFFFFF.toInt(), tnum = true)
+        val lab = t("w_x_in", chn.next.shortTitle).uppercase()
+        pen.fit(lab, pl, half - 4f * u, 8f)
+        var y = 14f * u
+        pen.text(lab, lx, y, pl, shadows = SH_IN); y += pen.lineH(pl)
+        val cdt = cd(chn.next.at - now)
+        pen.fit(cdt, pb, half - 4f * u, 24f)
+        pen.text(cdt, lx, y, pb, tight = true, shadows = SH_IN); y += pb.textSize + 4f * u
+        pen.text(t("at_time", Fmt.time(chn.next.at)), lx, y, ps, shadows = SH_IN)
+        val arcCy = h - 18f * u
+        sunArc(pen, pad + half / 2f, arcCy, half / 2f - 8f * u, min(22f * u, arcCy - (y + pen.lineH(ps)) - 2f * u).coerceAtLeast(10f * u), a, soonAccent(chn, now), horizon = true)
+        // rechts: Moschee
+        val r = RectF(w - pad - half, pad, w - pad.toFloat(), h - pad.toFloat())
+        val box = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x2E000000 }
+        pen.c.drawRoundRect(r, 16f * u, 16f * u, box)
+        box.style = Paint.Style.STROKE; box.strokeWidth = u; box.color = 0x29FFFFFF
+        pen.c.drawRoundRect(RectF(r.left + u / 2, r.top + u / 2, r.right - u / 2, r.bottom - u / 2), 16f * u, 16f * u, box)
+        val ix = r.left + 10f * u
+        val iw = r.width() - 20f * u
+        var ry = r.top + 9f * u
+        val ph = pen.paint(9.5f, 700, 0xD9FFFFFF.toInt(), ls = 0.06f)
+        arrow(pen.c, ix, ry + (pen.lineH(ph) - 10f * u) / 2f, 10f * u, WHITE)
+        pen.text(t("w_near_short").uppercase(), ix + 14f * u, ry, ph, shadows = SH_IN); ry += pen.lineH(ph) + 2f * u
+        if (fav == null) {
+            val tp = pen.paint(11f, 500, WHITE)
+            val text = t("w_near_hint")
+            val sl = StaticLayout.Builder.obtain(text, 0, text.length, tp, iw.toInt().coerceAtLeast(1)).setMaxLines(4).build()
+            pen.c.save(); pen.c.translate(ix, ry); sl.draw(pen.c); pen.c.restore()
+            return
+        }
+        val pn = pen.paint(14f, 700, WHITE)
+        val nm = TextUtils.ellipsize(fav.name, pn, iw, TextUtils.TruncateAt.END).toString()
+        pen.text(nm, ix, ry, pn, shadows = SH_IN); ry += pen.lineH(pn)
+        val pd = pen.paint(10.5f, 500, 0xCCFFFFFF.toInt())
+        val dl = (fav.distLine ?: "").substringBefore(" mit ").substringBefore(" by ")
+        pen.fit(dl, pd, iw, 8f)
+        pen.text(dl, ix, ry, pd, shadows = SH_IN)
+        // Route-Knopf unten
+        val missed = fav.phase == 2
+        val leave = (fav.iq ?: fav.adhanMs)?.let { it - fav.travel * 60_000L }
+        val late = missed || (leave != null && leave < now)
+        val bh = 24f * u
+        val bt = RectF(ix, r.bottom - 8f * u - bh, ix + iw, r.bottom - 8f * u)
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (late) 0x8C962828.toInt() else 0x8C1E783C.toInt() }
+        pen.c.drawRoundRect(bt, 9f * u, 9f * u, fill)
+        fill.style = Paint.Style.STROKE; fill.strokeWidth = u; fill.color = if (late) 0x66FFAAA0 else 0x668EF0A8
+        pen.c.drawRoundRect(RectF(bt.left + u / 2, bt.top + u / 2, bt.right - u / 2, bt.bottom - u / 2), 9f * u, 9f * u, fill)
+        val tc = if (late) 0xFFFFD5D0.toInt() else 0xFFC8FFD5.toInt()
+        val pg = pen.paint(11f, 700, tc, tnum = true)
+        val gl = if (leave != null && !missed) t("w_los_bis").let { "$it " + Fmt.time(leave) } else t("w_route")
+        pen.fit(gl, pg, iw - 8f * u, 8f)
+        pen.text(gl, bt.centerX(), bt.centerY() - pen.lineH(pg) / 2f, pg, 1)
+        // Iqamah (oder Adhan) über dem Knopf
+        val pk = pen.paint(9.5f, 700, if (fav.iq != null) GREEN else 0xD9FFFFFF.toInt(), ls = 0.06f)
+        val pv = pen.paint(20f, 700, if (fav.iq != null) GREEN else WHITE, tnum = true)
+        val vt = fav.iq?.let { Fmt.time(it) } ?: fav.adhan
+        val base = bt.top - 5f * u
+        pen.text(vt, ix + iw, base - pen.lineH(pv, tight = true), pv, 2, tight = true, shadows = SH_IN)
+        pen.text((if (fav.iq != null) t("iqamah") else t("adhan")).uppercase(), ix, base - pen.lineH(pk), pk, shadows = SH_IN)
+        if (fav.lat != null && fav.lng != null) hit = RectF(r)
     }
 
     /** W9 · Nächste Moschee schmal (4×1): links Name, Entfernung, Iqamah; rechts der Route-Knopf. */

@@ -152,6 +152,20 @@
 
         <activity android:name=".WidgetPreviewActivity" android:exported="false" />
 
+        <receiver android:name=".SunWidget" android:exported="true" android:label="Sonnenbahn">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_w12_info" />
+        </receiver>
+
+        <receiver android:name=".SunNearWidget" android:exported="true" android:label="Sonnenbahn + Moschee">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_w13_info" />
+        </receiver>
+
         <receiver android:name=".NearSlimWidget" android:exported="true" android:label="Nächste Moschee (schmal)">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

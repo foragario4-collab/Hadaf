@@ -54,6 +54,8 @@ class DayWidget : SkyWidget(6)     // W6 Ganzer Tag
 class BandWidget : SkyWidget(7)    // W7 Gebets-Band
 class NearWidget : SkyWidget(8)    // W8 Nächste Moschee
 class NearSlimWidget : SkyWidget(9) // W9 Nächste Moschee schmal (4×1)
+class SunWidget : SkyWidget(12)     // W12 Sonnenbahn 4×2 (auch Sperrbildschirm)
+class SunNearWidget : SkyWidget(13) // W13 Sonnenbahn + nächste Moschee 4×2
 
 /** Widget-Stapel (groß 10, schmal 11): mehrere Widgets auf einem Platz, durchwischen. */
 open class StackWidget(private val slim: Boolean) : AppWidgetProvider() {
@@ -119,11 +121,12 @@ object Widgets {
     private val classes = mapOf(
         1 to SmallWidget::class.java, 2 to RingWidget::class.java, 3 to BarWidget::class.java,
         4 to MediumWidget::class.java, 5 to MosqueWidget::class.java, 6 to DayWidget::class.java,
-        7 to BandWidget::class.java, 8 to NearWidget::class.java, 9 to NearSlimWidget::class.java
+        7 to BandWidget::class.java, 8 to NearWidget::class.java, 9 to NearSlimWidget::class.java,
+        12 to SunWidget::class.java, 13 to SunNearWidget::class.java
     )
 
     /** Was in den Stapeln liegen darf (in dieser Reihenfolge). */
-    val STACK_BIG = listOf(8, 5, 4, 1, 2)
+    val STACK_BIG = listOf(8, 5, 4, 12, 13, 1, 2)
     val STACK_SLIM = listOf(9, 3, 7)
 
     /** Nur „Nächste Moschee“ neu zeichnen (vom Radar bei jedem neuen Standort). */
@@ -133,6 +136,7 @@ object Widgets {
             val m = AppWidgetManager.getInstance(app)
             m.getAppWidgetIds(ComponentName(app, NearWidget::class.java)).forEach { push(app, m, it, 8) }
             m.getAppWidgetIds(ComponentName(app, NearSlimWidget::class.java)).forEach { push(app, m, it, 9) }
+            m.getAppWidgetIds(ComponentName(app, SunNearWidget::class.java)).forEach { push(app, m, it, 13) }
             updateStacks(app, m)
         }
     }
@@ -241,6 +245,7 @@ object Widgets {
         if (!Prefs.widgetLiveLoc || !bgLocOk(ctx)) return
         val needs = m.getAppWidgetIds(ComponentName(ctx, NearWidget::class.java)).isNotEmpty() ||
             m.getAppWidgetIds(ComponentName(ctx, NearSlimWidget::class.java)).isNotEmpty() ||
+            m.getAppWidgetIds(ComponentName(ctx, SunNearWidget::class.java)).isNotEmpty() ||
             stackIds(ctx, m).isNotEmpty()
         if (!needs) return
         val now = System.currentTimeMillis()
@@ -467,7 +472,7 @@ object Widgets {
 
     /** Daten für Widgets mit Moschee (5, 8, 9). */
     internal fun dataFor(ctx: Context, kind: Int, now: Long): WidgetPainter.Fav? = when (kind) {
-        5 -> favData(ctx, now); 8, 9 -> nearData(ctx, now); else -> null
+        5 -> favData(ctx, now); 8, 9, 13 -> nearData(ctx, now); else -> null
     }
 
     /** Ein Widget als Bild in Pixeln zeichnen; liefert Bild, Moschee-Daten und die Route-Tippfläche (in dp). */

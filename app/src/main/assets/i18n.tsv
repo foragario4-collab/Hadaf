@@ -601,3 +601,9 @@ near_km	Nach km	By km	Km’ye göre	Po km	Po km	Sipas km	Par km	По км	Км-�
 gps_off_sub	Tippen zum Einschalten	Tap to turn on	Açmak için dokun	Dodirni za uključivanje	Dodirni za uključivanje	Prek për ta ndezur	Touche pour activer	Нажмите, чтобы включить	Лато тӀетаӀа	点按开启	اضغط للتشغيل
 places_in	Gebetsorte in {0}	Prayer places in {0}	{0} namaz yerleri	Mjesta za namaz u {0}	Mjesta za namaz u {0}	Vende namazi në {0}	Lieux de prière à {0}	Места для молитвы: {0}	{0} ламазан меттигаш	{0}的礼拜场所	أماكن الصلاة في {0}
 gps_off_around	Standort aus – rund um deinen eingestellten Ort	Location off – around your set place	Konum kapalı – ayarlanan yer çevresi	Lokacija isključena – oko postavljenog mjesta	Lokacija isključena – oko postavljenog mjesta	Vendndodhja fikur – rreth vendit të caktuar	Position désactivée – autour du lieu réglé	Геолокация выключена – вокруг заданного места	Меттиг дӀаяйина – хӀоттийначу метта гонах	位置已关闭 – 以设定地点为中心	الموقع مغلق – حول المدينة المحددة
+w_x_in	{0} in	{0} in	{0} için	{0} za	{0} za	{0} pas	{0} dans	{0} через	{0} тӀе	距{0}	{0} بعد
+w_at	um	at	saat	u	u	në	à	в	хенахь	于	في
+w_since_at	{0} seit {1}	{0} since {1}	{0} {1}’den beri	{0} od {1}	{0} od {1}	{0} që nga {1}	{0} depuis {1}	{0} с {1}	{0} {1}-ера	{0} 自 {1}	{0} منذ {1}
+w_near_short	Nächste	Nearest	En yakın	Najbliža	Najbliža	Më e afërta	La plus proche	Ближайшая	Уггар гергара	最近	الأقرب
+wn_12	Sonnenbahn	Sun path	Güneş yolu	Putanja sunca	Putanja sunca	Rruga e diellit	Course du soleil	Путь солнца	Маьлхан некъ	太阳轨迹	مسار الشمس
+wn_13	Sonnenbahn + Moschee	Sun path + mosque	Güneş yolu + cami	Putanja sunca + džamija	Putanja sunca + džamija	Rruga e diellit + xhami	Course du soleil + mosquée	Путь солнца + мечеть	Маьлхан некъ + маьждиг	太阳轨迹 + 清真寺	مسار الشمس + مسجد
