@@ -122,6 +122,8 @@ adb shell input keyevent KEYCODE_HOME; sleep 1
 adb shell input keyevent KEYCODE_SLEEP; sleep 6
 shot "aod-aus" 1
 adb shell dumpsys activity activities | grep -i "aodactivity" | head -3 || true
+adb logcat -d | grep -iE "HadafAod|AodActivity|Background activity|BAL|FullScreenIntent|LiveService" | tail -40 || true
+adb shell dumpsys notification --noredact | grep -iE "pkg=com.gebetszeiten|id=9[05]|fullscreen" | head -10 || true
 adb shell input keyevent KEYCODE_WAKEUP; sleep 1; adb shell wm dismiss-keyguard || true; sleep 1
 adb shell appwidget grantbind --package $PKG --user 0 || true
 adb shell am start -n $PKG/.WidgetPreviewActivity --ez host true; shot "widgets-host" 15

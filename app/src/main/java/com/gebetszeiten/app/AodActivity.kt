@@ -45,6 +45,7 @@ class AodActivity : Activity() {
 
         /** Wird von der Live-Anzeige/dem Radar bei Bildschirm an/aus aufgerufen */
         fun onScreen(ctx: Context, action: String?) {
+            android.util.Log.i("HadafAod", "screen $action on=${Prefs.bigAod} vis=$visible sup=$suppressed")
             try {
                 if (action == Intent.ACTION_SCREEN_ON) {
                     if (!visible) suppressed = false
@@ -66,6 +67,7 @@ class AodActivity : Activity() {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
             val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
             val fsi = Build.VERSION.SDK_INT < 34 || nm.canUseFullScreenIntent()
+            android.util.Log.i("HadafAod", "show fsi=$fsi overlay=${Settings.canDrawOverlays(ctx)}")
             if (!fsi) {
                 if (Settings.canDrawOverlays(ctx)) try { ctx.startActivity(i) } catch (e: Exception) { }
                 return
