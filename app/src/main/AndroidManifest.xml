@@ -204,7 +204,7 @@
         <activity android:name=".AodActivity" android:exported="false"
             android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
             android:showWhenLocked="true" android:turnScreenOn="true"
-            android:excludeFromRecents="true" android:noHistory="true" android:taskAffinity=".aod"
+            android:excludeFromRecents="true" android:taskAffinity=".aod"
             android:launchMode="singleInstance" android:screenOrientation="portrait" />
 
         <activity android:name=".RouteActivity" android:exported="false"

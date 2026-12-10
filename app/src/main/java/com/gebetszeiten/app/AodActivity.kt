@@ -17,7 +17,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.os.SystemClock
 import android.provider.Settings
 import android.view.WindowManager
 
@@ -34,9 +33,10 @@ class AodActivity : Activity() {
         const val CH_AOD = "aod"
         const val FSI_ID = 95
         @Volatile private var visible = false
-        @Volatile private var hiddenAt = 0L
         /** Nutzer hat die Anzeige mit der Ein-/Aus-Taste (oder Tasche) beendet → bis zum nächsten Einschalten nicht wieder öffnen */
         @Volatile private var suppressed = false
+        /** Die gerade offene Seite (höchstens eine) */
+        @Volatile private var current: AodActivity? = null
 
         fun allowed(ctx: Context): Boolean = Settings.canDrawOverlays(ctx) ||
             (Build.VERSION.SDK_INT < 34 || (ctx.getSystemService(NotificationManager::class.java)?.canUseFullScreenIntent() == true))
@@ -46,14 +46,17 @@ class AodActivity : Activity() {
             android.util.Log.i("HadafAod", "screen $action on=${Prefs.bigAod} vis=$visible sup=$suppressed")
             try {
                 if (action == Intent.ACTION_SCREEN_ON) {
-                    if (!visible) suppressed = false
+                    if (current == null) suppressed = false
                     return
                 }
-                if (action != Intent.ACTION_SCREEN_OFF || !Prefs.bigAod) return
-                if (visible || SystemClock.elapsedRealtime() - hiddenAt < 1500L) {
+                if (action != Intent.ACTION_SCREEN_OFF) return
+                // Ein-/Aus-Taste, während die Seite offen ist → Seite zu, Bildschirm bleibt wirklich aus
+                current?.let { a ->
                     suppressed = true
+                    a.finish()
                     return
                 }
+                if (!Prefs.bigAod) return
                 if (suppressed) return
                 show(ctx)
             } catch (e: Exception) {
@@ -112,6 +115,7 @@ class AodActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Prefs.init(this)
+        current = this
         getSystemService(NotificationManager::class.java)?.cancel(FSI_ID)
         setShowWhenLocked(true)
         setTurnScreenOn(true)
@@ -141,21 +145,15 @@ class AodActivity : Activity() {
 
     override fun onPause() {
         visible = false
-        hiddenAt = SystemClock.elapsedRealtime()
         handler.removeCallbacks(tick)
         handler.removeCallbacks(nearOff)
         try { sm?.unregisterListener(prox) } catch (e: Exception) { }
         super.onPause()
     }
 
-    override fun onStop() {
-        hiddenAt = SystemClock.elapsedRealtime()
-        super.onStop()
-        // Bildschirm aus (Ein-/Aus-Taste) oder etwas anderes im Vordergrund → Seite schließen
-        if (!isFinishing) finish()
-    }
 
     override fun onDestroy() {
+        if (current === this) current = null
         try { unregisterReceiver(unlocked) } catch (e: Exception) { }
         view = null
         super.onDestroy()
