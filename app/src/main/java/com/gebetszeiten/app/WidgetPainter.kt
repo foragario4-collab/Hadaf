@@ -574,7 +574,12 @@ internal object WidgetPainter {
         return pen.lineH(pn) + pen.lineH(pt)
     }
 
-    private fun soonAccent(chn: Chain, now: Long) = if (chn.next.at - now in 0..10 * 60_000L) 0xFFFFB38A.toInt() else GREEN
+    /** Farbe des Bogens: orange kurz vor dem nächsten Gebet, nachts mondhell, sonst grün. */
+    private fun soonAccent(chn: Chain, now: Long, a: DayArc) = when {
+        chn.next.at - now in 0..10 * 60_000L -> 0xFFFFB38A.toInt()
+        a.night -> 0xFFC9C5FF.toInt()
+        else -> GREEN
+    }
 
     /** W12 · Sonnenbahn 4×2: Countdown groß, Uhrzeit rechts, darunter die Sonnenbahn und alle Gebete. */
     private fun w12(pen: Pen, w: Int, h: Int, chn: Chain, now: Long) {
@@ -585,7 +590,7 @@ internal object WidgetPainter {
         val pb = pen.paint(44f, 600, WHITE, tnum = true)
         val pm = pen.paint(22f, 600, WHITE, tnum = true)
         val ps = pen.paint(11.5f, 400, 0xD9FFFFFF.toInt(), tnum = true)
-        val lab = t("w_x_in", chn.next.shortTitle).uppercase()
+        val lab = t("w_x_in", short(chn.next)).uppercase()
         val cdt = cd(chn.next.at - now)
         var y = 12f * u
         pen.text(lab, pad, y, pl, shadows = SH_IN)
@@ -595,7 +600,7 @@ internal object WidgetPainter {
         pen.fit(cdt, pb, w * 0.55f, 26f)
         pen.text(cdt, pad, bigTop, pb, tight = true, shadows = SH_IN)
         pen.text(Fmt.time(chn.next.at), w - pad, bigTop, pm, 2, shadows = SH_IN)
-        val since = t("w_since_at", chn.cur.shortTitle, Fmt.time(chn.cur.at))
+        val since = t("w_since_at", short(chn.cur), Fmt.time(chn.cur.at))
         pen.fit(since, ps, w * 0.4f, 8f)
         pen.text(since, w - pad, bigTop + pen.lineH(pm), ps, 2, shadows = SH_IN)
         val topBottom = bigTop + pb.textSize + 2f * u
@@ -606,7 +611,7 @@ internal object WidgetPainter {
         // Sonnenbahn dazwischen
         val cy = rowTop - 5f * u
         val ry = (cy - topBottom + 6f * u).coerceIn(14f * u, 40f * u)
-        sunArc(pen, w / 2f, cy, w / 2f - 30f * u, ry, a, soonAccent(chn, now), horizon = true)
+        sunArc(pen, w / 2f, cy, w / 2f - 30f * u, ry, a, soonAccent(chn, now, a), horizon = true)
     }
 
     /** W13 · Sonnenbahn + nächste Moschee 4×2: links Countdown mit kleiner Sonnenbahn, rechts Moschee mit Route. */
@@ -620,7 +625,7 @@ internal object WidgetPainter {
         val pl = pen.paint(10.5f, 700, 0xD9FFFFFF.toInt(), ls = 0.08f)
         val pb = pen.paint(44f, 600, WHITE, tnum = true)
         val ps = pen.paint(11.5f, 400, 0xD9FFFFFF.toInt(), tnum = true)
-        val lab = t("w_x_in", chn.next.shortTitle).uppercase()
+        val lab = t("w_x_in", short(chn.next)).uppercase()
         pen.fit(lab, pl, half - 4f * u, 8f)
         var y = 14f * u
         pen.text(lab, lx, y, pl, shadows = SH_IN); y += pen.lineH(pl)
@@ -629,7 +634,7 @@ internal object WidgetPainter {
         pen.text(cdt, lx, y, pb, tight = true, shadows = SH_IN); y += pb.textSize + 4f * u
         pen.text(t("at_time", Fmt.time(chn.next.at)), lx, y, ps, shadows = SH_IN)
         val arcCy = h - 18f * u
-        sunArc(pen, pad + half / 2f, arcCy, half / 2f - 8f * u, min(22f * u, arcCy - (y + pen.lineH(ps)) - 2f * u).coerceAtLeast(10f * u), a, soonAccent(chn, now), horizon = true)
+        sunArc(pen, pad + half / 2f, arcCy, half / 2f - 8f * u, min(22f * u, arcCy - (y + pen.lineH(ps)) - 2f * u).coerceAtLeast(10f * u), a, soonAccent(chn, now, a), horizon = true)
         // rechts: Moschee
         val r = RectF(w - pad - half, pad, w - pad.toFloat(), h - pad.toFloat())
         val box = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x2E000000 }
@@ -657,7 +662,8 @@ internal object WidgetPainter {
         pen.fit(dl, pd, iw, 8f)
         pen.text(dl, ix, ry, pd, shadows = SH_IN)
         // Route-Knopf unten
-        val missed = fav.phase == 2
+        // verpasst oder schon ohne Iqamah begonnen: nur noch „Route“
+        val missed = fav.phase >= 2
         val leave = (fav.iq ?: fav.adhanMs)?.let { it - fav.travel * 60_000L }
         val late = missed || (leave != null && leave < now)
         val bh = 24f * u
