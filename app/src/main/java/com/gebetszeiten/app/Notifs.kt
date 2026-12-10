@@ -408,9 +408,22 @@ object Notifs {
         // Ganz schlicht, wie gewünscht: nur „Asr in“ und daneben der laufende Timer (kein Balken, kein Zusatztext)
         val name = if (iftar) t("c_IFTAR") else ev.title
         val col = if (iftar) 0xFFE8875E.toInt() else if (night) 0xFF8F8BF0.toInt() else if (ev.kind == Kind.SUNRISE) 0xFFFFC94D.toInt() else 0xFF4FD6BC.toInt()
-        b.setColor(col).setContentTitle(t("w_x_in", name))
+        // Versuch für größere Schrift: die Restzeit steht selbst im Titel, doppelt so groß (wird alle 30 s erneuert)
+        b.setColor(col).setContentTitle(bigTitle(t("w_x_in", name), ev.at - now)).setShowWhen(false).setUsesChronometer(false)
         setChip(b, if (iftar) t("c_IFTAR") + " " + chipTime(ev.at - now) else chipText(ev, ev.at - now))
         return b.build()
+    }
+
+    /** „Asr in 1:39“ – die Zeit groß und fett (Std:Min). */
+    fun bigTitle(label: String, msLeft: Long): CharSequence {
+        val mins = ((msLeft + 59_999L) / 60_000L).coerceAtLeast(0)
+        val time = if (mins >= 60) "${mins / 60}:${"%02d".format(mins % 60)}" else "$mins Min"
+        val sb = android.text.SpannableStringBuilder(label).append("  ")
+        val st = sb.length
+        sb.append(time)
+        sb.setSpan(android.text.style.RelativeSizeSpan(2.2f), st, sb.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        sb.setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), st, sb.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        return sb
     }
 
     /** Kurzer Text für den Chip in der Statusleiste (Android 16). */

@@ -344,8 +344,9 @@ class RadarService : Service(), LocationListener {
             val orange = ((eTarget - max(leave, startAt)) / 60_000L).toInt().coerceAtLeast(1)
             val tLabel = if (eIsIq) t("iqamah") else t("adhan")
             // Schlicht: nur „Losfahren in“ bzw. „Iqamah in“ und daneben der laufende Timer
-            if (leave > now) b.setContentTitle(t("n_leave_in", "").trim()).setWhen(leave)
-            else b.setContentTitle(t("w_x_in", tLabel)).setWhen(eTarget)
+            if (leave > now) b.setContentTitle(Notifs.bigTitle(t("n_leave_in", "").trim(), leave - now)).setWhen(leave)
+            else b.setContentTitle(Notifs.bigTitle(t("w_x_in", tLabel), eTarget - now)).setWhen(eTarget)
+            b.setShowWhen(false).setUsesChronometer(false)
             b.setContentText(null)
             b.setStyle(null)
             Notifs.setChip(b, if (leave > now) t("c_leave") + " " + Fmt.time(leave) else Notifs.chipText(next, next.at - now))
