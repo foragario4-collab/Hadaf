@@ -104,7 +104,9 @@ class NightView(ctx: Context) : View(ctx) {
         c.drawText(Fmt.time(now), cx, base(34f * k + dy * 0.3f, pClock.fontSpacing, pClock), pClock)
         // großer Countdown in der Mitte (Block senkrecht mittig)
         val lab = t("w_x_in", next.title).uppercase()
-        val big = WidgetPainter.cd(next.at - now)
+        // immer Stunden:Minuten wie im Entwurf (auch unter einer Stunde: „0:34“)
+        val left = ((next.at - now + 59_999L) / 60_000L).coerceAtLeast(0)
+        val big = "${left / 60}:${"%02d".format(left % 60)}"
         while (pBig.measureText(big) > w * 0.92f && pBig.textSize > 40f * k) pBig.textSize -= 2f * k
         val lhL = pLab.fontSpacing; val lhB = pBig.textSize; val lhA = pAt.fontSpacing
         val bh = 4f * k
