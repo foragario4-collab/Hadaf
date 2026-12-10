@@ -97,6 +97,7 @@ class AodActivity : Activity() {
             handler.postDelayed(this, 10_000L)
         }
     }
+    private var born = 0L
     private var sm: SensorManager? = null
     private val nearOff = Runnable { suppressed = true; finish() }
     private val prox = object : SensorEventListener {
@@ -109,13 +110,17 @@ class AodActivity : Activity() {
         override fun onAccuracyChanged(s: Sensor?, a: Int) {}
     }
     private val unlocked = object : BroadcastReceiver() {
-        override fun onReceive(c: Context, i: Intent) { finish() }
+        override fun onReceive(c: Context, i: Intent) {
+            // Ohne Sperre meldet Android „entsperrt“ schon beim Einschalten – die ersten 2 s nicht beachten
+            if (android.os.SystemClock.elapsedRealtime() - born > 2000L) finish()
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Prefs.init(this)
         current = this
+        born = android.os.SystemClock.elapsedRealtime()
         getSystemService(NotificationManager::class.java)?.cancel(FSI_ID)
         setShowWhenLocked(true)
         setTurnScreenOn(true)
