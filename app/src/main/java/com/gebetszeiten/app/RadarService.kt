@@ -343,28 +343,12 @@ class RadarService : Service(), LocationListener {
             val green = ((leave - startAt) / 60_000L).toInt().coerceAtLeast(0)
             val orange = ((eTarget - max(leave, startAt)) / 60_000L).toInt().coerceAtLeast(1)
             val tLabel = if (eIsIq) t("iqamah") else t("adhan")
-            // Titel groß mit Countdown, damit er auch auf dem Always-on-Display sofort ins Auge fällt
-            if (leave > now) {
-                b.setContentTitle(t("n_leave_in", WidgetPainter.cd(leave - now))).setWhen(leave)
-                b.setContentText(t("n_leave_by", Fmt.time(leave)) + " · $eName · $tLabel ${Fmt.time(eTarget)} · $eDist")
-            } else {
-                b.setContentTitle(t("w_x_in", tLabel) + " " + WidgetPainter.cd(eTarget - now)).setWhen(eTarget)
-                b.setContentText("$eName · $tLabel ${Fmt.time(eTarget)} · $eDist")
-            }
+            // Schlicht: nur „Losfahren in“ bzw. „Iqamah in“ und daneben der laufende Timer
+            if (leave > now) b.setContentTitle(t("n_leave_in", "").trim()).setWhen(leave)
+            else b.setContentTitle(t("w_x_in", tLabel)).setWhen(eTarget)
+            b.setContentText(null)
             b.setStyle(null)
-            Notifs.applyRich(
-                b,
-                listOf(Notifs.Seg(green, 0xFF4FD6BC.toInt()), Notifs.Seg(orange, 0xFFFFB38A.toInt())),
-                listOf(Notifs.Pt(green, 0xFFFFB38A.toInt())),
-                ((now - startAt) / 60_000L).toInt(),
-                Notifs.Ic.glyph("car", 0xFFE6F1FF.toInt(), 0xFF1D6FD6.toInt()),
-                Notifs.Ic.glyph("mosque", 0xFF0E3F37.toInt(), 0xFF7CF0C8.toInt()),
-                Notifs.Ic.letter(if (eIsIq) "I" else "A", 0xFF5A3010.toInt(), 0xFFFFD5B0.toInt()),
-                if (leave > now) t("c_leave") + " " + Fmt.time(leave) else Notifs.chipText(next, next.at - now)
-            )
-            val to = if (leave > now) leave else eTarget
-            b.setLargeIcon(Notifs.countdownIcon(if (leave > now) t("c_leave") else tLabel, to - now,
-                (now - startAt).toFloat() / (to - startAt).toFloat().coerceAtLeast(1f), if (leave > now) 0xFF4FD6BC.toInt() else 0xFFFFB38A.toInt()))
+            Notifs.setChip(b, if (leave > now) t("c_leave") + " " + Fmt.time(leave) else Notifs.chipText(next, next.at - now))
         } else {
             Notifs.applyLiveStyle(b, pct, Notifs.chipText(next, next.at - now))
         }
