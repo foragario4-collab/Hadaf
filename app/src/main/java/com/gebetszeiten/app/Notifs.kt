@@ -366,8 +366,8 @@ object Notifs {
             val pts = chn.ch.filter { (it.kind == Kind.DHUHR || it.kind == Kind.ASR) && it.at in (f0 + 1)..(ev.at - 1) }
                 .map { Pt(((it.at - f0) / 60_000L).toInt(), 0xFFFFFFFF.toInt()) }
             b.setColor(0xFFE8875E.toInt())
-                .setContentTitle(t("n_iftar_at", Fmt.time(ev.at)))
-                .setContentText(t("n_fast_day", rDay!!) + " · " + t("n_suhur_was", Fmt.time(f0)))
+                .setContentTitle(t("w_x_in", t("c_IFTAR")) + " " + WidgetPainter.cd(ev.at - now))
+                .setContentText(t("at_time", Fmt.time(ev.at)) + " · " + t("n_fast_day", rDay!!) + " · " + t("n_suhur_was", Fmt.time(f0)))
             applyRich(
                 b, listOf(Seg(mins, 0xFFFFB38A.toInt())), pts, ((now - f0) / 60_000L).toInt(),
                 Ic.glyph("moon", 0xFFFFE6B8.toInt(), 0xFF2B2F6E.toInt()),
@@ -383,9 +383,10 @@ object Notifs {
             if (prayed) t("n_prayed_done", it.title) else t("w_since_at", it.title, Fmt.time(it.at))
         }
         val thenTxt = after?.let { t("n_then", it.title, Fmt.time(it.at)) }
+        // Groß und auf einen Blick (auch auf dem Always-on-Display): „Fajr in 2:02“, darunter die Uhrzeit
         b.setColor(col)
-            .setContentTitle(t("n_at", ev.title, Fmt.time(ev.at)))
-            .setContentText(listOfNotNull(curTxt, thenTxt).joinToString(" · ").ifEmpty { t("n_next") })
+            .setContentTitle(t("w_x_in", ev.title) + " " + WidgetPainter.cd(ev.at - now))
+            .setContentText(listOfNotNull(t("at_time", Fmt.time(ev.at)), curTxt, thenTxt).joinToString(" · "))
         val mins = ((ev.at - start) / 60_000L).toInt().coerceAtLeast(1)
         applyRich(
             b, listOf(Seg(mins, col)), emptyList(), ((now - start) / 60_000L).toInt(),

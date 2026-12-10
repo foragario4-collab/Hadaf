@@ -343,12 +343,14 @@ class RadarService : Service(), LocationListener {
             val green = ((leave - startAt) / 60_000L).toInt().coerceAtLeast(0)
             val orange = ((eTarget - max(leave, startAt)) / 60_000L).toInt().coerceAtLeast(1)
             val tLabel = if (eIsIq) t("iqamah") else t("adhan")
+            // Titel groß mit Countdown, damit er auch auf dem Always-on-Display sofort ins Auge fällt
             if (leave > now) {
-                b.setContentTitle(t("n_leave_by", Fmt.time(leave))).setWhen(leave)
+                b.setContentTitle(t("n_leave_in", WidgetPainter.cd(leave - now))).setWhen(leave)
+                b.setContentText(t("n_leave_by", Fmt.time(leave)) + " · $eName · $tLabel ${Fmt.time(eTarget)} · $eDist")
             } else {
-                b.setContentTitle(t("n_at", tLabel, Fmt.time(eTarget))).setWhen(eTarget)
+                b.setContentTitle(t("w_x_in", tLabel) + " " + WidgetPainter.cd(eTarget - now)).setWhen(eTarget)
+                b.setContentText("$eName · $tLabel ${Fmt.time(eTarget)} · $eDist")
             }
-            b.setContentText("$eName · $tLabel ${Fmt.time(eTarget)} · $eDist")
             b.setStyle(null)
             Notifs.applyRich(
                 b,

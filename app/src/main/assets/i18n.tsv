@@ -617,3 +617,4 @@ n_leave_by	Losfahren bis {0}	Leave by {0}	{0}’e kadar çık	Kreni do {0}	Kreni
 n_route_start	Route starten	Start route	Rotayı başlat	Pokreni rutu	Pokreni rutu	Nis rrugën	Démarrer l’itinéraire	Начать маршрут	Некъ болабе	开始导航	ابدأ المسار
 c_leave	los	go	çık	kreni	kreni	nisu	départ	выезд	дӀа	出发	انطلق
 c_IFTAR	Iftar	Iftar	İftar	Iftar	Iftar	Iftar	Iftar	Ифтар	Ифтар	开斋	إفطار
+n_leave_in	Losfahren in {0}	Leave in {0}	{0} sonra çık	Kreni za {0}	Kreni za {0}	Nisu pas {0}	Partir dans {0}	Выезд через {0}	{0} даьлча дӀавала	{0} 后出发	انطلق بعد {0}
