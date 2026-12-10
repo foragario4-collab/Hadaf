@@ -19,6 +19,14 @@ class WidgetPreviewActivity : Activity() {
         val kinds = (intent.getStringExtra("kinds") ?: "8,9,5,4,1,2,3,7,6").split(",").mapNotNull { it.trim().toIntOrNull() }
         val stack = intent.getBooleanExtra("stack", false)
         if (intent.getBooleanExtra("host", false)) { hostTest(); return }
+        if (intent.getBooleanExtra("night", false)) {
+            // Nachtanzeige wie im Bildschirmschoner (für die automatischen Screenshots)
+            val v = NightView(this)
+            setContentView(v)
+            val tick = object : Runnable { override fun run() { v.invalidate(); v.postDelayed(this, 10_000L) } }
+            v.post(tick)
+            return
+        }
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24, 140, 24, 40) }
         val d = resources.displayMetrics.density
         Thread {
