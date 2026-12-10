@@ -19,6 +19,14 @@ class WidgetPreviewActivity : Activity() {
         val kinds = (intent.getStringExtra("kinds") ?: "8,9,5,4,1,2,3,7,6").split(",").mapNotNull { it.trim().toIntOrNull() }
         val stack = intent.getBooleanExtra("stack", false)
         if (intent.getBooleanExtra("host", false)) { hostTest(); return }
+        if (intent.getBooleanExtra("notif", false)) {
+            // Live-Mitteilung zum Ansehen in der Benachrichtigungsleiste (automatische Screenshots)
+            Notifs.channels(this)
+            val ev = WidgetPainter.chain(System.currentTimeMillis()).next
+            getSystemService(android.app.NotificationManager::class.java)?.notify(Notifs.LIVE_ID, Notifs.buildLive(this, ev, null))
+            finish()
+            return
+        }
         if (intent.getBooleanExtra("night", false)) {
             // Nachtanzeige wie im Bildschirmschoner (für die automatischen Screenshots)
             val v = NightView(this)

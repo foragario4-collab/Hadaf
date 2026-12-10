@@ -347,6 +347,10 @@ class RadarService : Service(), LocationListener {
             if (leave > now) b.setContentTitle(Notifs.bigTitle(t("n_leave_in", "").trim(), leave - now)).setWhen(leave)
             else b.setContentTitle(Notifs.bigTitle(t("w_x_in", tLabel), eTarget - now)).setWhen(eTarget)
             b.setShowWhen(false).setUsesChronometer(false)
+            if (Prefs.bigNotif) {
+                if (leave > now) Notifs.bigView(this, b, t("n_leave_in", "").trim(), leave - now)
+                else Notifs.bigView(this, b, t("w_x_in", tLabel), eTarget - now)
+            }
             b.setContentText(null)
             b.setStyle(null)
             Notifs.setChip(b, if (leave > now) t("c_leave") + " " + Fmt.time(leave) else Notifs.chipText(next, next.at - now))

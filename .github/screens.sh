@@ -113,6 +113,10 @@ adb shell settings put secure screensaver_components $PKG/.NightDream
 adb shell cmd dreams start-dreaming $PKG/.NightDream 0 || adb shell am start -n com.android.systemui/.Somnambulator; shot "nacht-dream" 6
 adb shell input keyevent KEYCODE_WAKEUP; adb shell input keyevent KEYCODE_MENU; sleep 2
 adb shell am start -n $PKG/.WidgetPreviewActivity --ez night true; shot "nacht" 4
+adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS || true
+adb shell am start -n $PKG/.WidgetPreviewActivity --ez notif true; sleep 2
+adb shell cmd statusbar expand-notifications; shot "mitteilung" 3
+adb shell cmd statusbar collapse; sleep 1
 adb shell appwidget grantbind --package $PKG --user 0 || true
 adb shell am start -n $PKG/.WidgetPreviewActivity --ez host true; shot "widgets-host" 15
 adb shell input swipe 450 620 450 300 250; shot "widgets-host-a" 2

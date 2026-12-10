@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Live-Mitteilung mit großer Zeit: „Asr in“ normal, die Zeit groß und fett (wie im Entwurf) -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:gravity="center_vertical|start"
+    android:minHeight="52dp">
+    <TextView
+        android:id="@+id/nl_label"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:textAppearance="@android:style/TextAppearance.Material.Notification.Title"
+        android:textSize="17sp"
+        android:maxLines="1"
+        android:includeFontPadding="false" />
+    <TextView
+        android:id="@+id/nl_time"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="10dp"
+        android:textAppearance="@android:style/TextAppearance.Material.Notification.Title"
+        android:textSize="38sp"
+        android:textStyle="bold"
+        android:fontFeatureSettings="tnum"
+        android:maxLines="1"
+        android:includeFontPadding="false" />
+</LinearLayout>

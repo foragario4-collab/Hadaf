@@ -94,6 +94,11 @@ object Prefs {
         get() = sp.getBoolean("widgetLiveLoc", true)
         set(v) = edit { putBoolean("widgetLiveLoc", v) }
 
+    /** Live-Mitteilung mit großer Zeit (eigenes Layout, dafür kein Live-Chip) */
+    var bigNotif: Boolean
+        get() = sp.getBoolean("bigNotif", true)
+        set(v) = edit { putBoolean("bigNotif", v) }
+
     /** Zeitpunkt des zuletzt mit „Gebetet ✓“ abgehakten Gebets */
     var prayedAt: Long
         get() = sp.getLong("prayedAt", 0L)

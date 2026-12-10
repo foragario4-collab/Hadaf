@@ -411,7 +411,25 @@ object Notifs {
         // Versuch für größere Schrift: die Restzeit steht selbst im Titel, doppelt so groß (wird alle 30 s erneuert)
         b.setColor(col).setContentTitle(bigTitle(t("w_x_in", name), ev.at - now)).setShowWhen(false).setUsesChronometer(false)
         setChip(b, if (iftar) t("c_IFTAR") + " " + chipTime(ev.at - now) else chipText(ev, ev.at - now))
+        if (Prefs.bigNotif) bigView(ctx, b, t("w_x_in", name), ev.at - now)
         return b.build()
+    }
+
+    /**
+     * Große Zeit wie im Entwurf: eigenes Layout (Android erlaubt große Schrift nur so).
+     * Dafür ist es keine Live-Mitteilung mehr (kein Chip, auf dem Always-on-Display nur als Symbol).
+     */
+    fun bigView(ctx: Context, b: Notification.Builder, label: String, msLeft: Long) {
+        val mins = ((msLeft + 59_999L) / 60_000L).coerceAtLeast(0)
+        val time = if (mins >= 60) "${mins / 60}:${"%02d".format(mins % 60)}" else "$mins Min"
+        val rv = android.widget.RemoteViews(ctx.packageName, R.layout.notif_live_big)
+        rv.setTextViewText(R.id.nl_label, label)
+        rv.setTextViewText(R.id.nl_time, time)
+        b.setStyle(Notification.DecoratedCustomViewStyle())
+        b.setCustomContentView(rv)
+        b.setCustomBigContentView(rv)
+        b.setCustomHeadsUpContentView(rv)
+        b.addExtras(Bundle().apply { putBoolean("android.requestPromotedOngoing", false) })
     }
 
     /** „Asr in 1:39“ – die Zeit groß und fett (Std:Min). */

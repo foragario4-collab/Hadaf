@@ -333,6 +333,7 @@ fun SettingsScreen(v: Int, onBack: () -> Unit = {}) {
                         Section(t("sec_live"), footer = t("live_footer")) {
                             ToggleRow(t("sec_live"), Prefs.live, first = true) { Prefs.live = it; changed() }
                             ToggleRow(t("live_always"), Prefs.liveAlways, sub = t("live_always_sub")) { Prefs.liveAlways = it; changed() }
+                            ToggleRow(t("big_notif"), Prefs.bigNotif, sub = t("big_notif_sub")) { Prefs.bigNotif = it; changed() }
                             val cm = listOf(t("chip_remaining"), t("chip_clock"))
                             cm.forEachIndexed { i, label ->
                                 CheckRow(label, Prefs.chipMode == i, sub = if (i == 0) t("chip_mode") else null) {
