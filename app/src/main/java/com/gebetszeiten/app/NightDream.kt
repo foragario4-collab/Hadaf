@@ -9,6 +9,7 @@ import android.os.Handler
 import android.os.Looper
 import android.service.dreams.DreamService
 import android.view.View
+import kotlin.math.min
 import kotlin.random.Random
 
 /**
@@ -73,35 +74,47 @@ class NightView(ctx: Context) : View(ctx) {
 
     init { setBackgroundColor(0xFF000000.toInt()) }
 
+    /** Abstand/Größe wie im Entwurf: dort ist das Handy 270 px breit – alles wächst mit der Bildschirmbreite mit. */
+    private fun base(top: Float, lh: Float, p: Paint): Float {
+        val fm = p.fontMetrics
+        return top + (lh - (fm.descent - fm.ascent)) / 2f - fm.ascent
+    }
+
     override fun onDraw(c: Canvas) {
         super.onDraw(c)
         val now = System.currentTimeMillis()
+        val w = width.toFloat(); val h = height.toFloat()
+        val k = min(w, h * 270f / 560f) / 270f
         val minute = now / 60_000L
         if (minute != shiftMin) {
             shiftMin = minute
-            dx = (Random.nextFloat() * 2f - 1f) * 14f * d
-            dy = (Random.nextFloat() * 2f - 1f) * 22f * d
+            dx = (Random.nextFloat() * 2f - 1f) * 6f * k
+            dy = (Random.nextFloat() * 2f - 1f) * 12f * k
         }
-        val w = width.toFloat(); val h = height.toFloat()
         val cx = w / 2f + dx
         val chn = try { WidgetPainter.chain(now) } catch (e: Exception) { null } ?: return
         val next = chn.next
         val cur = chn.cur
+        pClock.textSize = 15f * k
+        pLab.textSize = 15f * k; pLab.letterSpacing = 2f / 15f
+        pBig.textSize = 96f * k; pBig.letterSpacing = -3f / 96f
+        pAt.textSize = 16f * k
+        pNx.textSize = 13f * k
         // Uhr oben
-        c.drawText(Fmt.time(now), cx, 52f * d + dy * 0.3f - pClock.ascent(), pClock)
-        // großer Countdown in der Mitte
+        c.drawText(Fmt.time(now), cx, base(34f * k + dy * 0.3f, pClock.fontSpacing, pClock), pClock)
+        // großer Countdown in der Mitte (Block senkrecht mittig)
         val lab = t("w_x_in", next.title).uppercase()
         val big = WidgetPainter.cd(next.at - now)
-        pBig.textSize = 96 * sp
-        while (pBig.measureText(big) > w * 0.9f && pBig.textSize > 40 * sp) pBig.textSize -= 4 * sp
-        val bigH = -pBig.ascent()
-        val block = -pLab.ascent() + 14f * d + bigH + 14f * d - pAt.ascent() + 26f * d + 4f * d
-        var y = (h - block) / 2f + dy
-        c.drawText(lab, cx, y - pLab.ascent(), pLab); y += -pLab.ascent() + 14f * d
-        c.drawText(big, cx, y + bigH, pBig); y += bigH + 14f * d
-        c.drawText(t("at_time", Fmt.time(next.at)), cx, y - pAt.ascent(), pAt); y += -pAt.ascent() + 26f * d
+        while (pBig.measureText(big) > w * 0.92f && pBig.textSize > 40f * k) pBig.textSize -= 2f * k
+        val lhL = pLab.fontSpacing; val lhB = pBig.textSize; val lhA = pAt.fontSpacing
+        val bh = 4f * k
+        val total = lhL + lhB + 6f * k + lhA + 22f * k + bh
+        var y = (h - total) / 2f + dy
+        c.drawText(lab, cx, base(y, lhL, pLab), pLab); y += lhL
+        c.drawText(big, cx, base(y, lhB, pBig), pBig); y += lhB + 6f * k
+        c.drawText(t("at_time", Fmt.time(next.at)), cx, base(y, lhA, pAt), pAt); y += lhA + 22f * k
         // Balken vom laufenden bis zum nächsten Gebet
-        val bw = 180f * d; val bh = 4f * d
+        val bw = 180f * k
         val r = RectF(cx - bw / 2f, y, cx + bw / 2f, y + bh)
         c.drawRoundRect(r, bh / 2f, bh / 2f, pTrack)
         val prog = ((now - cur.at).toFloat() / (next.at - cur.at).toFloat().coerceAtLeast(1f)).coerceIn(0f, 1f)
@@ -111,7 +124,8 @@ class NightView(ctx: Context) : View(ctx) {
         if (later.isNotEmpty()) {
             val txt = t("n_then", later[0].title, Fmt.time(later[0].at)) +
                 (later.getOrNull(1)?.let { " · ${it.title} ${Fmt.time(it.at)}" } ?: "")
-            c.drawText(txt, cx, h - 44f * d + dy * 0.3f, pNx)
+            while (pNx.measureText(txt) > w * 0.9f && pNx.textSize > 9f * k) pNx.textSize -= 0.5f * k
+            c.drawText(txt, cx, h - 40f * k + dy * 0.3f - pNx.fontMetrics.descent, pNx)
         }
     }
 }
