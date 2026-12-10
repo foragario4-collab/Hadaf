@@ -299,6 +299,52 @@ object Notifs {
         }
     }
 
+    /**
+     * Großes rundes Symbol links in der Mitteilung: der Countdown selbst mit Ring (wie im Entwurf B).
+     * So steht die Zeit auch auf dem Always-on-Display so groß wie Android es erlaubt.
+     */
+    fun countdownIcon(name: String, msLeft: Long, prog: Float, ring: Int): android.graphics.drawable.Icon {
+        val s = 192
+        val bm = android.graphics.Bitmap.createBitmap(s, s, android.graphics.Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(bm)
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        p.shader = android.graphics.RadialGradient(s / 2f, s * 0.35f, s * 0.6f, 0xFF2B3A7A.toInt(), 0xFF141A3D.toInt(), android.graphics.Shader.TileMode.CLAMP)
+        c.drawCircle(s / 2f, s / 2f, s / 2f, p)
+        p.shader = null
+        p.style = android.graphics.Paint.Style.STROKE
+        p.strokeWidth = s * 0.07f
+        p.strokeCap = android.graphics.Paint.Cap.ROUND
+        val inset = s * 0.06f
+        val r = android.graphics.RectF(inset, inset, s - inset, s - inset)
+        p.color = 0x33FFFFFF
+        c.drawArc(r, 0f, 360f, false, p)
+        p.color = ring
+        c.drawArc(r, -90f, 360f * prog.coerceIn(0.02f, 1f), false, p)
+        p.style = android.graphics.Paint.Style.FILL
+        val mins = ((msLeft + 59_999L) / 60_000L).coerceAtLeast(0)
+        val big = if (mins >= 60) "${mins / 60}:${"%02d".format(mins % 60)}" else "$mins"
+        val tp = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFFFFFFF.toInt(); textAlign = android.graphics.Paint.Align.CENTER
+            typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, 700, false)
+            textSize = s * (if (big.length >= 4) 0.34f else 0.44f)
+        }
+        val sp = android.graphics.Paint(tp).apply {
+            textSize = s * 0.13f; color = 0xFFA9E9DA.toInt(); letterSpacing = 0.08f
+            typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, 700, false)
+        }
+        val top = name.uppercase().take(7)
+        val total = sp.textSize + s * 0.02f + tp.textSize * 0.74f
+        var y = s / 2f - total / 2f
+        c.drawText(top, s / 2f, y + sp.textSize * 0.8f, sp)
+        y += sp.textSize + s * 0.02f
+        c.drawText(big, s / 2f, y + tp.textSize * 0.74f, tp)
+        if (mins < 60) {
+            val mp = android.graphics.Paint(sp).apply { textSize = s * 0.1f; color = 0xCCFFFFFF.toInt() }
+            c.drawText("MIN", s / 2f, y + tp.textSize * 0.74f + s * 0.12f, mp)
+        }
+        return android.graphics.drawable.Icon.createWithBitmap(bm)
+    }
+
     /** Farbe je Gebet (für die Buchstaben links/rechts am Balken). */
     fun kindColor(k: Kind): Int = when (k) {
         Kind.FAJR -> 0xFF4A63B8.toInt()
@@ -375,6 +421,7 @@ object Notifs {
                 Ic.letter("I", 0xFFE8875E.toInt(), 0xFFFFFFFF.toInt()),
                 t("c_IFTAR") + " " + chipTime(ev.at - now)
             )
+            b.setLargeIcon(countdownIcon(t("c_IFTAR"), ev.at - now, (now - f0).toFloat() / (ev.at - f0).toFloat().coerceAtLeast(1f), 0xFFFFB38A.toInt()))
             return b.build()
         }
         val col = if (night) 0xFF8F8BF0.toInt() else if (ev.kind == Kind.SUNRISE) 0xFFFFC94D.toInt() else 0xFF4FD6BC.toInt()
@@ -395,6 +442,7 @@ object Notifs {
             chipText(ev, ev.at - now)
         )
         if (cur != null && cur.kind.prayer && !prayed) b.addAction(prayedAction(ctx, cur.at))
+        b.setLargeIcon(countdownIcon(WidgetPainter.short(ev), ev.at - now, (now - start).toFloat() / (ev.at - start).toFloat().coerceAtLeast(1f), col))
         return b.build()
     }
 

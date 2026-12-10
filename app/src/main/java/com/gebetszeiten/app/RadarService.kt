@@ -362,6 +362,9 @@ class RadarService : Service(), LocationListener {
                 Notifs.Ic.letter(if (eIsIq) "I" else "A", 0xFF5A3010.toInt(), 0xFFFFD5B0.toInt()),
                 if (leave > now) t("c_leave") + " " + Fmt.time(leave) else Notifs.chipText(next, next.at - now)
             )
+            val to = if (leave > now) leave else eTarget
+            b.setLargeIcon(Notifs.countdownIcon(if (leave > now) t("c_leave") else tLabel, to - now,
+                (now - startAt).toFloat() / (to - startAt).toFloat().coerceAtLeast(1f), if (leave > now) 0xFF4FD6BC.toInt() else 0xFFFFB38A.toInt()))
         } else {
             Notifs.applyLiveStyle(b, pct, Notifs.chipText(next, next.at - now))
         }
