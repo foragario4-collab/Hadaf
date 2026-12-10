@@ -94,6 +94,11 @@ object Prefs {
         get() = sp.getBoolean("widgetLiveLoc", true)
         set(v) = edit { putBoolean("widgetLiveLoc", v) }
 
+    /** Zeitpunkt des zuletzt mit „Gebetet ✓“ abgehakten Gebets */
+    var prayedAt: Long
+        get() = sp.getLong("prayedAt", 0L)
+        set(v) = edit { putLong("prayedAt", v) }
+
     /** Inhalt der Widget-Stapel (Widget-Arten, Reihenfolge wie Widgets.STACK_BIG / STACK_SLIM) */
     fun stackKinds(slim: Boolean): List<Int> {
         val all = if (slim) Widgets.STACK_SLIM else Widgets.STACK_BIG

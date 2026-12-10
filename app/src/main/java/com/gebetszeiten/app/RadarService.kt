@@ -12,6 +12,7 @@ import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Build
+import kotlin.math.max
 import android.os.Bundle
 import android.os.IBinder
 import android.os.Looper
@@ -179,6 +180,9 @@ class RadarService : Service(), LocationListener {
         var line1 = period
         val big = StringBuilder()
         var routeUri: android.net.Uri? = null
+        // Für die Live-Mitteilung „Iqamah & Losfahren“ (Android 16)
+        var eTarget = 0L; var eIsIq = false; var eTravel = 0L; var eName = ""; var eDist = ""; var eLat = 0.0; var eLng = 0.0
+        var eMissed = true
         // Werte für das Design aus dem Entwurf (Kacheln)
         var aLabel = ""; var aTime = ""; var aIn = ""
         var iLabel = ""; var iTime = "–"; var iIn = ""
@@ -245,6 +249,9 @@ class RadarService : Service(), LocationListener {
                     .append(t("arrival", Fmt.time(arr)))
             }
             routeUri = android.net.Uri.parse("geo:${m.lat},${m.lng}?q=${m.lat},${m.lng}(${android.net.Uri.encode(NameFmt.name(m.name))})")
+            eTarget = iqMs ?: adhanMs; eIsIq = iqMs != null; eTravel = travel * 60_000L
+            eName = NameFmt.name(m.name); eDist = Mosques.fmtDist(d); eLat = m.lat; eLng = m.lng
+            eMissed = missed || eTarget <= now
         } else {
             big.append(period)
         }
@@ -274,13 +281,18 @@ class RadarService : Service(), LocationListener {
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setCategory(Notification.CATEGORY_PROGRESS)  // wie die Live-Anzeige, die in der Statusleiste erscheint
             .addExtras(extras)
+        val live16 = !custom && Build.VERSION.SDK_INT >= 36
         routeUri?.let { uri ->
-            val routePi = PendingIntent.getActivity(
+            // Ab Android 16 startet „Route starten“ die Navigation direkt (wie im Widget)
+            val routePi = if (live16) PendingIntent.getActivity(
+                this, 12, Intent(this, RouteActivity::class.java).putExtra("lat", eLat).putExtra("lng", eLng).putExtra("name", eName),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            ) else PendingIntent.getActivity(
                 this, 12, Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             // Im Hadaf-Design sind die Knöpfe Teil der Gestaltung – keine zusätzlichen Android-Knöpfe darunter
-            if (!custom) b.addAction(Notification.Action.Builder(null, t("route"), routePi).build())
+            if (!custom) b.addAction(Notification.Action.Builder(null, if (live16) t("n_route_start") else t("route"), routePi).build())
         }
         val mapPi = PendingIntent.getActivity(
             this, 13,
@@ -288,7 +300,10 @@ class RadarService : Service(), LocationListener {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        if (!custom) b.addAction(Notification.Action.Builder(null, t("other_mosque"), mapPi).build())
+        val curPrayer = evs.lastOrNull { it.kind.prayer && it.at <= now }
+        if (live16) {
+            if (curPrayer != null && Prefs.prayedAt != curPrayer.at) b.addAction(Notifs.prayedAction(this, curPrayer.at))
+        } else if (!custom) b.addAction(Notification.Action.Builder(null, t("other_mosque"), mapPi).build())
         if (custom) {
             val rv = android.widget.RemoteViews(packageName, R.layout.notif_radar_big)
             rv.setTextViewText(R.id.n_title, nameTxt)
@@ -321,6 +336,30 @@ class RadarService : Service(), LocationListener {
             rv.setOnClickPendingIntent(R.id.n_other, mapPi)
             b.setStyle(Notification.DecoratedCustomViewStyle())
             b.setCustomBigContentView(rv)
+        } else if (live16 && !gpsOff && near != null && !eMissed) {
+            // „Iqamah & Losfahren“: Balken bis zur Iqamah, orange ab „Losfahren“, das Auto wandert mit
+            val leave = eTarget - eTravel
+            val startAt = max(prevAt, eTarget - 90 * 60_000L).coerceAtMost(now)
+            val green = ((leave - startAt) / 60_000L).toInt().coerceAtLeast(0)
+            val orange = ((eTarget - max(leave, startAt)) / 60_000L).toInt().coerceAtLeast(1)
+            val tLabel = if (eIsIq) t("iqamah") else t("adhan")
+            if (leave > now) {
+                b.setContentTitle(t("n_leave_by", Fmt.time(leave))).setWhen(leave)
+            } else {
+                b.setContentTitle(t("n_at", tLabel, Fmt.time(eTarget))).setWhen(eTarget)
+            }
+            b.setContentText("$eName · $tLabel ${Fmt.time(eTarget)} · $eDist")
+            b.setStyle(null)
+            Notifs.applyRich(
+                b,
+                listOf(Notifs.Seg(green, 0xFF4FD6BC.toInt()), Notifs.Seg(orange, 0xFFFFB38A.toInt())),
+                listOf(Notifs.Pt(green, 0xFFFFB38A.toInt())),
+                ((now - startAt) / 60_000L).toInt(),
+                Notifs.Ic.glyph("car", 0xFFE6F1FF.toInt(), 0xFF1D6FD6.toInt()),
+                Notifs.Ic.glyph("mosque", 0xFF0E3F37.toInt(), 0xFF7CF0C8.toInt()),
+                Notifs.Ic.letter(if (eIsIq) "I" else "A", 0xFF5A3010.toInt(), 0xFFFFD5B0.toInt()),
+                if (leave > now) t("c_leave") + " " + Fmt.time(leave) else Notifs.chipText(next, next.at - now)
+            )
         } else {
             Notifs.applyLiveStyle(b, pct, Notifs.chipText(next, next.at - now))
         }

@@ -162,6 +162,9 @@ object Hijri {
         null
     }
 
+    /** Tag und Monat (1–12) des islamischen Kalenders. */
+    fun dayMonth(now: Long): Pair<Int, Int>? = parts(now)?.let { (d, m, _) -> d to m }
+
     fun text(now: Long): String = parts(now)?.let { (d, m, y) ->
         if (Prefs.lang == Lang.ZH) "伊斯兰历 $y 年 ${months()[m - 1]} $d 日"
         else "$d. ${months()[m - 1]} $y"

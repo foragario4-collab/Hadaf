@@ -16,6 +16,11 @@ class AlarmReceiver : BroadcastReceiver() {
                 intent.getStringExtra("title") ?: t("prayer"),
                 intent.getStringExtra("text") ?: ""
             )
+            Notifs.ACTION_PRAYED -> {
+                Prefs.prayedAt = intent.getLongExtra("at", 0L)
+                // Mitteilung sofort neu zeichnen
+                if (Prefs.radar) RadarService.start(ctx) else LiveService.start(ctx)
+            }
             Notifs.ACTION_DONE -> {
                 val id = intent.getIntExtra("id", 0)
                 ctx.getSystemService(NotificationManager::class.java)?.cancel(id)

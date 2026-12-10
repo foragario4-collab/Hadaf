@@ -197,24 +197,157 @@ object Notifs {
         return "$name $t"
     }
 
-    /** Baut die Live-Mitteilung (Countdown + Ladebalken). */
+    // ---------- Live-Mitteilung (Android 16 ProgressStyle: Abschnitte, Punkte, wanderndes Symbol) ----------
+
+    class Seg(val len: Int, val color: Int)
+    class Pt(val pos: Int, val color: Int)
+
+    /**
+     * Balken mit farbigen Abschnitten, Punkten, wanderndem Symbol und Symbolen links/rechts (ab Android 16).
+     * Ältere Versionen: normaler Balken.
+     */
+    fun applyRich(
+        b: Notification.Builder, segs: List<Seg>, pts: List<Pt>, progress: Int,
+        tracker: android.graphics.drawable.Icon?, start: android.graphics.drawable.Icon?, end: android.graphics.drawable.Icon?, chip: String
+    ) {
+        val clean = segs.filter { it.len > 0 }.ifEmpty { listOf(Seg(100, ACCENT)) }
+        val total = clean.sumOf { it.len }
+        val p = progress.coerceIn(0, total)
+        if (Build.VERSION.SDK_INT >= 36) {
+            try {
+                val psCls = Class.forName("android.app.Notification\$ProgressStyle")
+                val ps = psCls.getConstructor().newInstance()
+                val segCls = Class.forName("android.app.Notification\$ProgressStyle\$Segment")
+                val segList = clean.map { sg ->
+                    segCls.getConstructor(Int::class.javaPrimitiveType).newInstance(sg.len).also {
+                        try { segCls.getMethod("setColor", Int::class.javaPrimitiveType).invoke(it, sg.color) } catch (e: Throwable) { }
+                    }
+                }
+                psCls.getMethod("setProgressSegments", java.util.List::class.java).invoke(ps, segList)
+                try {
+                    val ptCls = Class.forName("android.app.Notification\$ProgressStyle\$Point")
+                    val ptList = pts.filter { it.pos in 1 until total }.map { pt ->
+                        ptCls.getConstructor(Int::class.javaPrimitiveType).newInstance(pt.pos).also {
+                            try { ptCls.getMethod("setColor", Int::class.javaPrimitiveType).invoke(it, pt.color) } catch (e: Throwable) { }
+                        }
+                    }
+                    if (ptList.isNotEmpty()) psCls.getMethod("setProgressPoints", java.util.List::class.java).invoke(ps, ptList)
+                } catch (e: Throwable) {
+                }
+                val iconCls = android.graphics.drawable.Icon::class.java
+                fun icon(name: String, i: android.graphics.drawable.Icon?) {
+                    if (i == null) return
+                    try { psCls.getMethod(name, iconCls).invoke(ps, i) } catch (e: Throwable) { }
+                }
+                icon("setProgressTrackerIcon", tracker)
+                icon("setProgressStartIcon", start)
+                icon("setProgressEndIcon", end)
+                psCls.getMethod("setProgress", Int::class.javaPrimitiveType).invoke(ps, p)
+                b.setStyle(ps as Notification.Style)
+                try {
+                    Notification.Builder::class.java.methods.firstOrNull { it.name == "setShortCriticalText" }?.invoke(b, chip)
+                } catch (e: Throwable) {
+                }
+                return
+            } catch (e: Throwable) {
+            }
+        }
+        b.setProgress(total, p, false)
+    }
+
+    /** Kleine runde Symbole für den Balken (Buchstabe oder Zeichen). */
+    object Ic {
+        private const val S = 96
+        private fun path(d: String) = androidx.core.graphics.PathParser.createPathFromPathData(d)
+        private fun canvas(bg: Int, ring: Int? = null): Pair<android.graphics.Bitmap, android.graphics.Canvas> {
+            val bm = android.graphics.Bitmap.createBitmap(S, S, android.graphics.Bitmap.Config.ARGB_8888)
+            val c = android.graphics.Canvas(bm)
+            val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            p.color = bg
+            c.drawCircle(S / 2f, S / 2f, S / 2f - 1f, p)
+            return bm to c
+        }
+        fun letter(ch: String, bg: Int, fg: Int): android.graphics.drawable.Icon {
+            val (bm, c) = canvas(bg)
+            val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color = fg; textSize = S * 0.5f; textAlign = android.graphics.Paint.Align.CENTER
+                typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, 700, false)
+            }
+            val y = S / 2f - (p.descent() + p.ascent()) / 2f
+            c.drawText(ch.take(1).uppercase(), S / 2f, y, p)
+            return android.graphics.drawable.Icon.createWithBitmap(bm)
+        }
+        fun glyph(kind: String, bg: Int, fg: Int): android.graphics.drawable.Icon {
+            val (bm, c) = canvas(bg)
+            val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = fg }
+            c.save()
+            val k = S * 0.62f / 24f
+            c.translate(S / 2f - 12f * k, S / 2f - 12f * k)
+            c.scale(k, k)
+            when (kind) {
+                "mosque" -> c.drawPath(path("M12 4c-2.6 2-5 3.6-5 6.5V19h10v-8.5C17 7.6 14.6 6 12 4z"), p)
+                "moon" -> c.drawPath(path("M15.5 3.2a8.5 8.5 0 1 0 5.3 15.1A7 7 0 0 1 15.5 3.2z"), p)
+                "car" -> c.drawPath(path("M5 11l1.5-4.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.5L19 11v6a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-1H8v1a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1zm2.2-.5h9.6l-1-3.2H8.2zM7.5 13a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4zm9 0a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4z"), p)
+                "sun" -> {
+                    c.drawCircle(12f, 12f, 5f, p)
+                    p.style = android.graphics.Paint.Style.STROKE; p.strokeWidth = 2f; p.strokeCap = android.graphics.Paint.Cap.ROUND
+                    c.drawPath(path("M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"), p)
+                }
+            }
+            c.restore()
+            return android.graphics.drawable.Icon.createWithBitmap(bm)
+        }
+    }
+
+    /** Farbe je Gebet (für die Buchstaben links/rechts am Balken). */
+    fun kindColor(k: Kind): Int = when (k) {
+        Kind.FAJR -> 0xFF4A63B8.toInt()
+        Kind.SUNRISE -> 0xFFE0A11B.toInt()
+        Kind.DHUHR -> 0xFF6FA2E6.toInt()
+        Kind.ASR -> 0xFFE3B56C.toInt()
+        Kind.MAGHRIB -> 0xFFE8875E.toInt()
+        Kind.ISHA -> 0xFF4B3F86.toInt()
+        else -> 0xFF3A3F86.toInt()
+    }
+
+    fun letterFor(ev: Ev): android.graphics.drawable.Icon {
+        val bg = kindColor(ev.kind)
+        val fg = if (ev.kind == Kind.ASR || ev.kind == Kind.SUNRISE) 0xFF3B2310.toInt() else 0xFFFFFFFF.toInt()
+        return Ic.letter(WidgetPainter.short(ev), bg, fg)
+    }
+
+    const val ACTION_PRAYED = "com.gebetszeiten.app.PRAYED"
+
+    /** Knopf „Gebetet ✓“: hakt das laufende Gebet ab (bis zum nächsten Gebet). */
+    fun prayedAction(ctx: Context, at: Long): Notification.Action {
+        val pi = PendingIntent.getBroadcast(
+            ctx, 1300, Intent(ctx, AlarmReceiver::class.java).setAction(ACTION_PRAYED).putExtra("at", at),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        return Notification.Action.Builder(null, t("n_prayed_check"), pi).build()
+    }
+
+    /** Ramadan heute? Liefert den Fastentag (1–30) oder null. */
+    fun ramadanDay(now: Long): Int? = Hijri.dayMonth(now)?.let { (d, m) -> if (m == 9) d else null }
+
+    /**
+     * Baut die Live-Mitteilung.
+     * Normal („Nur das Jetzt“): Balken vom laufenden bis zum nächsten Gebet, links/rechts deren Buchstaben,
+     * die Moschee wandert mit; Knopf „Gebetet ✓“. Im Ramadan vor Maghrib: Fasten-Countdown bis Iftar.
+     */
     fun buildLive(ctx: Context, ev: Ev, prevAt: Long? = null): Notification {
         val now = System.currentTimeMillis()
-        val start = prevAt ?: (ev.at - Prefs.liveMin * 60_000L)
-        val total = (ev.at - start).coerceAtLeast(1)
-        val done = ((now - start) * 100 / total).toInt().coerceIn(0, 100)
+        val chn = WidgetPainter.chain(now)
+        val cur = chn.ch.lastOrNull { it.at <= now && it.at < ev.at }
+        val after = chn.ch.firstOrNull { it.at > ev.at }
+        val start = cur?.at ?: prevAt ?: (ev.at - Prefs.liveMin * 60_000L)
         val extras = Bundle().apply { putBoolean("android.requestPromotedOngoing", true) }
-        val minsLeft = ((ev.at - now + 59_999L) / 60_000L).coerceAtLeast(0)
-        val isMid = ev.kind == Kind.MIDNIGHT
-        val isSun = ev.kind == Kind.SUNRISE
-        val night = isMid || ev.kind == Kind.LAST_THIRD
-        val col = if (night) 0xFF5E5CE6.toInt() else ACCENT
+        val night = ev.kind == Kind.MIDNIGHT || ev.kind == Kind.LAST_THIRD || (ev.kind == Kind.FAJR && cur?.kind != Kind.SUNRISE)
+        val rDay = ramadanDay(now)
+        val fajrToday = chn.ch.lastOrNull { it.kind == Kind.FAJR && it.at <= now }
+        val iftar = rDay != null && ev.kind == Kind.MAGHRIB && fajrToday != null
         val b = Notification.Builder(ctx, CH_LIVE)
             .setSmallIcon(R.drawable.ic_live_dot)
-            .setColor(col)
-            .setContentTitle(t("n_at", ev.title, Fmt.time(ev.at)))
-            .setContentText(if (isMid) t("n_end_isha") else if (isSun) t("end_fajr") else t("n_countdown"))
-            .setSubText(if (isMid) t("n_end_isha") else if (isSun) t("end_fajr") else t("n_next"))
             .setContentIntent(openApp(ctx))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -226,9 +359,47 @@ object Notifs {
             .setTimeoutAfter((ev.at - now + 60_000L).coerceAtLeast(60_000L))
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .addExtras(extras)
-        val chip = chipText(ev, ev.at - now)
-        applyLiveStyle(b, done, chip, if (night) 0xFFA5A5FF.toInt() else if (isSun) 0xFFFFC94D.toInt() else 0xFF4FD6BC.toInt())
+        if (iftar) {
+            // Ramadan: von Suhur (Fajr) bis Iftar (Maghrib), Dhuhr und Asr als Punkte
+            val f0 = fajrToday!!.at
+            val mins = ((ev.at - f0) / 60_000L).toInt().coerceAtLeast(1)
+            val pts = chn.ch.filter { (it.kind == Kind.DHUHR || it.kind == Kind.ASR) && it.at in (f0 + 1)..(ev.at - 1) }
+                .map { Pt(((it.at - f0) / 60_000L).toInt(), 0xFFFFFFFF.toInt()) }
+            b.setColor(0xFFE8875E.toInt())
+                .setContentTitle(t("n_iftar_at", Fmt.time(ev.at)))
+                .setContentText(t("n_fast_day", rDay!!) + " · " + t("n_suhur_was", Fmt.time(f0)))
+            applyRich(
+                b, listOf(Seg(mins, 0xFFFFB38A.toInt())), pts, ((now - f0) / 60_000L).toInt(),
+                Ic.glyph("moon", 0xFFFFE6B8.toInt(), 0xFF2B2F6E.toInt()),
+                Ic.letter("S", 0xFF2A3260.toInt(), 0xFFFFFFFF.toInt()),
+                Ic.letter("I", 0xFFE8875E.toInt(), 0xFFFFFFFF.toInt()),
+                t("c_IFTAR") + " " + chipTime(ev.at - now)
+            )
+            return b.build()
+        }
+        val col = if (night) 0xFF8F8BF0.toInt() else if (ev.kind == Kind.SUNRISE) 0xFFFFC94D.toInt() else 0xFF4FD6BC.toInt()
+        val prayed = cur != null && Prefs.prayedAt == cur.at
+        val curTxt = cur?.let {
+            if (prayed) t("n_prayed_done", it.title) else t("w_since_at", it.title, Fmt.time(it.at))
+        }
+        val thenTxt = after?.let { t("n_then", it.title, Fmt.time(it.at)) }
+        b.setColor(col)
+            .setContentTitle(t("n_at", ev.title, Fmt.time(ev.at)))
+            .setContentText(listOfNotNull(curTxt, thenTxt).joinToString(" · ").ifEmpty { t("n_next") })
+        val mins = ((ev.at - start) / 60_000L).toInt().coerceAtLeast(1)
+        applyRich(
+            b, listOf(Seg(mins, col)), emptyList(), ((now - start) / 60_000L).toInt(),
+            if (night) Ic.glyph("moon", 0xFFE8ECFF.toInt(), 0xFF2B2F6E.toInt()) else Ic.glyph("mosque", 0xFFE1F5EE.toInt(), 0xFF0B8F7A.toInt()),
+            cur?.let { letterFor(it) }, letterFor(ev),
+            chipText(ev, ev.at - now)
+        )
+        if (cur != null && cur.kind.prayer && !prayed) b.addAction(prayedAction(ctx, cur.at))
         return b.build()
+    }
+
+    private fun chipTime(ms: Long): String {
+        val mins = ((ms + 59_999L) / 60_000L).coerceAtLeast(0)
+        return if (mins >= 60) "${mins / 60}:${"%02d".format(mins % 60)}" else "${mins}m"
     }
 
     /** Live-Anzeige zeigen: bevorzugt über den Dienst (aktualisiert den Balken laufend). */

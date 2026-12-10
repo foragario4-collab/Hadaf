@@ -607,3 +607,13 @@ w_since_at	{0} seit {1}	{0} since {1}	{0} {1}’den beri	{0} od {1}	{0} od {1}	{
 w_near_short	Nächste	Nearest	En yakın	Najbliža	Najbliža	Më e afërta	La plus proche	Ближайшая	Уггар гергара	最近	الأقرب
 wn_12	Sonnenbahn	Sun path	Güneş yolu	Putanja sunca	Putanja sunca	Rruga e diellit	Course du soleil	Путь солнца	Маьлхан некъ	太阳轨迹	مسار الشمس
 wn_13	Sonnenbahn + Moschee	Sun path + mosque	Güneş yolu + cami	Putanja sunca + džamija	Putanja sunca + džamija	Rruga e diellit + xhami	Course du soleil + mosquée	Путь солнца + мечеть	Маьлхан некъ + маьждиг	太阳轨迹 + 清真寺	مسار الشمس + مسجد
+n_prayed_check	Gebetet ✓	Prayed ✓	Kıldım ✓	Klanjao ✓	Klanjao ✓	U fala ✓	Prié ✓	Помолился ✓	Ламаз дина ✓	已礼拜 ✓	صليت ✓
+n_prayed_done	{0} ✓ gebetet	{0} ✓ prayed	{0} ✓ kılındı	{0} ✓ klanjano	{0} ✓ klanjano	{0} ✓ falur	{0} ✓ prié	{0} ✓ совершено	{0} ✓ дина	{0} ✓ 已礼拜	{0} ✓ تمت
+n_then	danach {0} {1}	then {0} {1}	sonra {0} {1}	zatim {0} {1}	zatim {0} {1}	pastaj {0} {1}	puis {0} {1}	затем {0} {1}	тӀаккха {0} {1}	然后 {0} {1}	ثم {0} {1}
+n_iftar_at	Iftar um {0}	Iftar at {0}	İftar {0}	Iftar u {0}	Iftar u {0}	Iftari në {0}	Iftar à {0}	Ифтар в {0}	Марха дастар {0}	开斋 {0}	الإفطار في {0}
+n_fast_day	Fastentag {0} von 30	Fasting day {0} of 30	Oruç günü {0}/30	Dan posta {0} od 30	Dan posta {0} od 30	Dita e agjërimit {0} nga 30	Jour de jeûne {0} sur 30	День поста {0} из 30	Марха дийнахь {0}/30	斋戒第 {0} 天 / 30	يوم الصيام {0} من 30
+n_suhur_was	Suhur war {0}	Suhoor ended {0}	Sahur {0}	Sehur je bio {0}	Sehur je bio {0}	Syfyri ishte {0}	Suhour terminé {0}	Сухур был {0}	Сухур {0}	封斋 {0}	السحور كان {0}
+n_leave_by	Losfahren bis {0}	Leave by {0}	{0}’e kadar çık	Kreni do {0}	Kreni do {0}	Nisu deri {0}	Partir avant {0}	Выехать до {0}	{0} кхаччалц дӀавала	{0} 前出发	انطلق قبل {0}
+n_route_start	Route starten	Start route	Rotayı başlat	Pokreni rutu	Pokreni rutu	Nis rrugën	Démarrer l’itinéraire	Начать маршрут	Некъ болабе	开始导航	ابدأ المسار
+c_leave	los	go	çık	kreni	kreni	nisu	départ	выезд	дӀа	出发	انطلق
+c_IFTAR	Iftar	Iftar	İftar	Iftar	Iftar	Iftar	Iftar	Ифтар	Ифтар	开斋	إفطار
