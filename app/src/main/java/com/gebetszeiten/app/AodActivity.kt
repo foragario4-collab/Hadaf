@@ -19,8 +19,6 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
-import android.view.WindowInsets
-import android.view.WindowInsetsController
 import android.view.WindowManager
 
 /**
@@ -126,13 +124,9 @@ class AodActivity : Activity() {
         view = v
         v.setOnClickListener { suppressed = false; finish() }
         setContentView(v)
-        try {
-            window.setDecorFitsSystemWindows(false)
-            window.insetsController?.let {
-                it.hide(WindowInsets.Type.systemBars())
-                it.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            }
-        } catch (e: Exception) { }
+        // Schwarze Leisten statt Vollbild-Modus – sonst blendet Android „Vollbildmodus wird aktiviert“ ein
+        window.statusBarColor = 0xFF000000.toInt()
+        window.navigationBarColor = 0xFF000000.toInt()
         try { registerReceiver(unlocked, IntentFilter(Intent.ACTION_USER_PRESENT)) } catch (e: Exception) { }
     }
 
