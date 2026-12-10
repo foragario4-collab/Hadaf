@@ -99,6 +99,11 @@ object Prefs {
         get() = sp.getBoolean("bigNotif", true)
         set(v) = edit { putBoolean("bigNotif", v) }
 
+    /** Eigene Always-on-Anzeige mit großer Zeit, wenn der Bildschirm ausgeht */
+    var bigAod: Boolean
+        get() = sp.getBoolean("bigAod", true)
+        set(v) = edit { putBoolean("bigAod", v) }
+
     /** Zeitpunkt des zuletzt mit „Gebetet ✓“ abgehakten Gebets */
     var prayedAt: Long
         get() = sp.getLong("prayedAt", 0L)

@@ -32,6 +32,7 @@ class LiveService : Service() {
 
     private val screenOn = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
+            AodActivity.onScreen(c, i.action)
             handler.removeCallbacks(tick)
             tick.run()
         }

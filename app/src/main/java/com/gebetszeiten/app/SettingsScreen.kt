@@ -334,6 +334,18 @@ fun SettingsScreen(v: Int, onBack: () -> Unit = {}) {
                             ToggleRow(t("sec_live"), Prefs.live, first = true) { Prefs.live = it; changed() }
                             ToggleRow(t("live_always"), Prefs.liveAlways, sub = t("live_always_sub")) { Prefs.liveAlways = it; changed() }
                             ToggleRow(t("big_notif"), Prefs.bigNotif, sub = t("big_notif_sub")) { Prefs.bigNotif = it; changed() }
+                            ToggleRow(t("big_aod"), Prefs.bigAod, sub = t("big_aod_sub")) {
+                                Prefs.bigAod = it
+                                changed()
+                                if (it && !AodActivity.allowed(ctx)) try {
+                                    ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + ctx.packageName)))
+                                } catch (e: Exception) { }
+                            }
+                            if (Prefs.bigAod && !AodActivity.allowed(ctx)) ButtonRow(t("big_aod_perm")) {
+                                try {
+                                    ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + ctx.packageName)))
+                                } catch (e: Exception) { }
+                            }
                             val cm = listOf(t("chip_remaining"), t("chip_clock"))
                             cm.forEachIndexed { i, label ->
                                 CheckRow(label, Prefs.chipMode == i, sub = if (i == 0) t("chip_mode") else null) {

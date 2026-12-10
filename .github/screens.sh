@@ -117,6 +117,12 @@ adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS || true
 adb shell am start -n $PKG/.WidgetPreviewActivity --ez notif true; sleep 2
 adb shell cmd statusbar expand-notifications; shot "mitteilung" 3
 adb shell cmd statusbar collapse; sleep 1
+adb shell am start -n $PKG/.WidgetPreviewActivity --ez aodtest true; sleep 4
+adb shell input keyevent KEYCODE_HOME; sleep 1
+adb shell input keyevent KEYCODE_SLEEP; sleep 6
+shot "aod-aus" 1
+adb shell dumpsys activity activities | grep -i "aodactivity" | head -3 || true
+adb shell input keyevent KEYCODE_WAKEUP; sleep 1; adb shell wm dismiss-keyguard || true; sleep 1
 adb shell appwidget grantbind --package $PKG --user 0 || true
 adb shell am start -n $PKG/.WidgetPreviewActivity --ez host true; shot "widgets-host" 15
 adb shell input swipe 450 620 450 300 250; shot "widgets-host-a" 2

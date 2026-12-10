@@ -19,6 +19,15 @@ class WidgetPreviewActivity : Activity() {
         val kinds = (intent.getStringExtra("kinds") ?: "8,9,5,4,1,2,3,7,6").split(",").mapNotNull { it.trim().toIntOrNull() }
         val stack = intent.getBooleanExtra("stack", false)
         if (intent.getBooleanExtra("host", false)) { hostTest(); return }
+        if (intent.getBooleanExtra("aodtest", false)) {
+            // Test: Live-Anzeige dauerhaft an, damit beim Ausschalten die große Always-on-Seite kommt
+            Prefs.bigAod = true
+            Prefs.live = true
+            Prefs.liveAlways = true
+            LiveService.start(this)
+            finish()
+            return
+        }
         if (intent.getBooleanExtra("notif", false)) {
             // Live-Mitteilung zum Ansehen in der Benachrichtigungsleiste (automatische Screenshots)
             Notifs.channels(this)
