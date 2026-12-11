@@ -486,6 +486,30 @@ object Notifs {
     }
 
     /** Kurzer Text für den Chip in der Statusleiste (Android 16). */
+    /** (darf Hadaf Live-Updates zeigen?, wird die laufende Mitteilung gerade als Live-Update gezeigt?) */
+    fun pillState(ctx: Context): Pair<Boolean?, Boolean?> {
+        val nm = ctx.getSystemService(NotificationManager::class.java) ?: return null to null
+        val allowed = try {
+            NotificationManager::class.java.getMethod("canPostPromotedNotifications").invoke(nm) as? Boolean
+        } catch (e: Throwable) { null }
+        val shown = try {
+            val n = nm.activeNotifications.firstOrNull { it.id == LIVE_ID }?.notification
+            if (n == null) null else (n.flags and 0x00040000) != 0  // FLAG_PROMOTED_ONGOING
+        } catch (e: Throwable) { null }
+        return allowed to shown
+    }
+
+    fun openPillSettings(ctx: Context) {
+        val pk = ctx.packageName
+        val tries = listOf(
+            Intent("android.settings.MANAGE_APP_PROMOTED_NOTIFICATIONS").putExtra("android.provider.extra.APP_PACKAGE", pk),
+            Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, pk)
+        )
+        for (i in tries) {
+            try { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return } catch (e: Exception) { }
+        }
+    }
+
     fun bigOff(ctx: Context) {
         try { ctx.getSystemService(NotificationManager::class.java)?.cancel(BIG_ID) } catch (e: Exception) { }
     }
