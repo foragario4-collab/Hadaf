@@ -349,6 +349,12 @@ fun SettingsScreen(v: Int, onBack: () -> Unit = {}) {
                                     try { ctx.startActivity(android.content.Intent(ctx, AodActivity::class.java)) } catch (e: Exception) { }
                                 }
                             }
+                            if (Prefs.bigAod) ValueRow(t("aod_dim"), "${Prefs.aodDim} %", sub = t("aod_dim_sub")) {
+                                val steps = listOf(100, 70, 50, 35, 20, 10)
+                                val i = steps.indexOfFirst { it <= Prefs.aodDim }.let { if (it < 0) 0 else it }
+                                Prefs.aodDim = steps[(i + 1) % steps.size]
+                                changed()
+                            }
                             if (Prefs.bigAod && !AodActivity.allowed(ctx)) ButtonRow(t("big_aod_perm")) {
                                 try {
                                     ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + ctx.packageName)))

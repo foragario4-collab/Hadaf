@@ -109,6 +109,11 @@ object Prefs {
         get() = sp.getBoolean("bigAod", true)
         set(v) = edit { putBoolean("bigAod", v) }
 
+    /** Helligkeit der Schrift auf der dunklen Seite in Prozent */
+    var aodDim: Int
+        get() = sp.getInt("aodDim", 60)
+        set(v) = edit { putInt("aodDim", v) }
+
     /** Zeitpunkt des zuletzt mit „Gebetet ✓“ abgehakten Gebets */
     var prayedAt: Long
         get() = sp.getLong("prayedAt", 0L)
