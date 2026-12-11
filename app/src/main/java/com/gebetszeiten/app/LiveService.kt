@@ -99,6 +99,7 @@ class LiveService : Service() {
 
     override fun onDestroy() {
         handler.removeCallbacks(tick)
+        Notifs.bigOff(this)
         if (started) {
             try {
                 unregisterReceiver(screenOn)

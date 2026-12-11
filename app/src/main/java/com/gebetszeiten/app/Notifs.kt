@@ -19,6 +19,8 @@ object Notifs {
     const val CH_LIVE = "live"
     const val ACTION_DONE = "com.gebetszeiten.app.DONE"
     const val LIVE_ID = 50
+    /** Zweite Mitteilung mit großer Zeit, wenn entsperrt (die erste bleibt Live-Mitteilung für die Pille oben) */
+    const val BIG_ID = 51
     const val ADHAN_ID = 60
 
     private const val ACCENT = 0xFF0B6E5F.toInt()
@@ -411,7 +413,7 @@ object Notifs {
         // Versuch für größere Schrift: die Restzeit steht selbst im Titel, doppelt so groß (wird alle 30 s erneuert)
         b.setColor(col).setContentTitle(bigTitle(t("w_x_in", name), ev.at - now)).setShowWhen(false).setUsesChronometer(false)
         setChip(b, if (iftar) t("c_IFTAR") + " " + chipTime(ev.at - now) else chipText(ev, ev.at - now))
-        if (Prefs.bigNotif) bigView(ctx, b, t("w_x_in", name), ev.at - now)
+        if (Prefs.bigNotif) bigView(ctx, b, t("w_x_in", name), ev.at - now) else bigOff(ctx)
         return b.build()
     }
 
@@ -424,12 +426,40 @@ object Notifs {
         // normale Live-Mitteilung – nur die zeigt Android im AOD und als Pille in der Statusleiste.
         val on = try { ctx.getSystemService(android.os.PowerManager::class.java)?.isInteractive != false } catch (e: Exception) { true }
         val locked = try { ctx.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked != false } catch (e: Exception) { true }
-        if (!on || !locked) return
         val mins = ((msLeft + 59_999L) / 60_000L).coerceAtLeast(0)
         val time = if (mins >= 60) "${mins / 60}:${"%02d".format(mins % 60)}" else "$mins Min"
         val rv = android.widget.RemoteViews(ctx.packageName, R.layout.notif_live_big)
         rv.setTextViewText(R.id.nl_label, label)
         rv.setTextViewText(R.id.nl_time, time)
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        if (!on || !locked) {
+            // Entsperrt: zusätzlich eine eigene Mitteilung mit großer Zeit (beim Herunterziehen sichtbar)
+            if (on && Build.VERSION.SDK_INT >= 36) {
+              try {
+                val n = Notification.Builder(ctx, CH_LIVE)
+                    .setSmallIcon(R.drawable.ic_live_dot)
+                    .setContentIntent(openApp(ctx))
+                    .setOngoing(true)
+                    .setOnlyAlertOnce(true)
+                    .setShowWhen(false)
+                    .setLocalOnly(true)
+                    .setCategory(Notification.CATEGORY_STATUS)
+                    .setVisibility(Notification.VISIBILITY_PUBLIC)
+                    .setContentTitle(label + " " + time)
+                    .setStyle(Notification.DecoratedCustomViewStyle())
+                    .setCustomContentView(rv)
+                    .setCustomBigContentView(rv)
+                    .addExtras(Bundle().apply { putBoolean("android.requestPromotedOngoing", false) })
+                    .build()
+                nm?.notify(BIG_ID, n)
+              } catch (e: Exception) {
+              }
+            } else {
+                bigOff(ctx)
+            }
+            return
+        }
+        bigOff(ctx)
         b.setStyle(Notification.DecoratedCustomViewStyle())
         b.setCustomContentView(rv)
         b.setCustomBigContentView(rv)
@@ -450,6 +480,10 @@ object Notifs {
     }
 
     /** Kurzer Text für den Chip in der Statusleiste (Android 16). */
+    fun bigOff(ctx: Context) {
+        try { ctx.getSystemService(NotificationManager::class.java)?.cancel(BIG_ID) } catch (e: Exception) { }
+    }
+
     fun setChip(b: Notification.Builder, chip: String) {
         if (Build.VERSION.SDK_INT < 36) return
         try {

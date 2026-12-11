@@ -369,7 +369,7 @@ class RadarService : Service(), LocationListener {
             if (Prefs.bigNotif) {
                 if (leave > now) Notifs.bigView(this, b, t("n_leave_in", "").trim(), leave - now)
                 else Notifs.bigView(this, b, t("w_x_in", tLabel), eTarget - now)
-            }
+            } else Notifs.bigOff(this)
             Notifs.setChip(b, if (leave > now) t("c_leave") + " " + Fmt.time(leave) else Notifs.chipText(next, next.at - now))
         } else if (live16 && !gpsOff) {
             // Keine Moschee in der Nähe oder Gebet verpasst: gleich schlicht wie die normale Live-Anzeige –
@@ -379,9 +379,10 @@ class RadarService : Service(), LocationListener {
             b.setShowWhen(false).setUsesChronometer(false)
             b.setContentText(null)
             b.setStyle(null)
-            if (Prefs.bigNotif) Notifs.bigView(this, b, label, next.at - now)
+            if (Prefs.bigNotif) Notifs.bigView(this, b, label, next.at - now) else Notifs.bigOff(this)
             Notifs.setChip(b, Notifs.chipText(next, next.at - now))
         } else {
+            Notifs.bigOff(this)
             Notifs.applyLiveStyle(b, pct, Notifs.chipText(next, next.at - now))
         }
         return b.build()
@@ -393,6 +394,7 @@ class RadarService : Service(), LocationListener {
 
     override fun onDestroy() {
         handler.removeCallbacks(tick)
+        Notifs.bigOff(this)
         if (screenReg) try { unregisterReceiver(screen) } catch (e: Exception) { }
         try {
             lm?.removeUpdates(this)
