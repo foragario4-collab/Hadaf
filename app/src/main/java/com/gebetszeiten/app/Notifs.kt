@@ -17,6 +17,7 @@ object Notifs {
     const val CH_QUIET = "gebet_leise"
     const val CH_REMIND = "erinnerung"
     const val CH_LIVE = "live"
+    const val CH_BIG = "live_big"
     const val ACTION_DONE = "com.gebetszeiten.app.DONE"
     const val LIVE_ID = 50
     /** Zweite Mitteilung mit großer Zeit, wenn entsperrt (die erste bleibt Live-Mitteilung für die Pille oben) */
@@ -397,7 +398,6 @@ object Notifs {
         val b = Notification.Builder(ctx, CH_LIVE)
             .setSmallIcon(R.drawable.ic_live_dot)
             .setContentIntent(openApp(ctx))
-            .setGroup("hadaf_live")
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setUsesChronometer(true)
@@ -437,10 +437,14 @@ object Notifs {
             // Entsperrt: zusätzlich eine eigene Mitteilung mit großer Zeit (beim Herunterziehen sichtbar)
             if (on && Build.VERSION.SDK_INT >= 36) {
               try {
-                val n = Notification.Builder(ctx, CH_LIVE)
+                // Eigener „stiller“ Kanal: kein zusätzlicher Punkt oben in der Statusleiste,
+                // und Android bündelt sie nicht mit der Live-Mitteilung (andere Rubrik)
+                nm?.createNotificationChannel(NotificationChannel(CH_BIG, t("big_notif"), NotificationManager.IMPORTANCE_LOW).apply {
+                    setShowBadge(false); setSound(null, null); enableVibration(false)
+                })
+                val n = Notification.Builder(ctx, CH_BIG)
                     .setSmallIcon(R.drawable.ic_live_dot)
                     .setContentIntent(openApp(ctx))
-                    .setGroup("hadaf_big")
                     .setOngoing(true)
                     .setOnlyAlertOnce(true)
                     .setShowWhen(false)
