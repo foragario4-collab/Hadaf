@@ -199,6 +199,9 @@ internal fun skyState(now: Long, wx: Wx?): SkyState {
     }
     val greyTo = if (w.thunder) listOf(hexC("#2B2F3D"), hexC("#4A4F60")) else if (w.fog > 0.5f) listOf(hexC("#9AA1AE"), hexC("#C3C8D1")) else listOf(hexC("#5B6273"), hexC("#8C93A3"))
     if (grey > 0f) cols = cols.mapIndexed { k, c -> mixC(c, if (k == 0) greyTo[0] else greyTo[1], grey) }
+    // ruhiger und deutlich dunkler (Stil „Ambient + Glas“): Richtung Nachtblau abdunkeln
+    val deep = hexC("#0A0D16")
+    cols = cols.mapIndexed { k, c -> mixC(c, deep, if (k == 0) 0.45f else if (k == 1) 0.40f else 0.36f) }
     val horizon = 0.12f
     val pSun = (m - (sun - 25)) / ((magh + 25) - (sun - 25))
     val sunUp = pSun > -0.02f && pSun < 1.02f

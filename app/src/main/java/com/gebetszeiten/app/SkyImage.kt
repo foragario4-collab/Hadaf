@@ -27,7 +27,7 @@ internal object SkyImage {
     /** Himmel als Bild in der gewünschten Größe (Pixel). */
     fun sky(ctx: Context, w: Int, h: Int, now: Long): Bitmap {
         val st = skyState(now, Weather.current(ctx))
-        return shaderBitmap(w, h, st, now) ?: gradientBitmap(w, h, st)
+        return Ambient.bitmap(w, h, st, now, kotlin.math.min(2f, ctx.resources.displayMetrics.density))
     }
 
     private fun shaderBitmap(w: Int, h: Int, st: SkyState, now: Long): Bitmap? {

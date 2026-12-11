@@ -4,6 +4,8 @@ import android.graphics.RuntimeShader
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.foundation.background
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -200,22 +202,13 @@ fun SkyBackground(info: SkyInfo, modifier: Modifier = Modifier) {
         val hPx = with(density) { maxHeight.toPx() }
         // Grundfarbe immer darunter: falls die Himmels-Ebene am Rand nicht ganz deckt, ist dort Himmel statt Schwarz
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(st.top[0], st.top[1], st.top[2]), Color(st.mid[0], st.mid[1], st.mid[2]), Color(st.hor[0], st.hor[1], st.hor[2])))))
-        if (Build.VERSION.SDK_INT >= 33 && SkyQuality.level > 0 && SkyShader.ok()) {
-            ShaderSky(info, wPx, hPx, blur = false)
-        }
-        SkyParticles(info)
+        // Ruhiger Himmel „Ambient + Glas“ (Tropfen/Flocken nur bei echtem Regen/Schnee)
+        val u = density.density
         Canvas(Modifier.fillMaxSize()) {
             info.size.value = this.size
-            val s = info.strike.value ?: return@Canvas
-            val v = info.flash.floatValue
-            if (v < 0.03f || s.paths.isEmpty()) return@Canvas
-            for ((k, pts) in s.paths.withIndex()) {
-                val wgt = if (k == 0) 1f else 0.5f
-                val path = Path().apply { moveTo(pts[0].x, pts[0].y); for (q in pts.drop(1)) lineTo(q.x, q.y) }
-                drawPath(path, Color(0xFFBECDFF).copy(alpha = 0.35f * v * wgt), style = Stroke(width = 14f * wgt, cap = StrokeCap.Round, join = StrokeJoin.Round))
-                drawPath(path, Color(0xFFDDE4FF).copy(alpha = 0.6f * v * wgt), style = Stroke(width = 6f * wgt, cap = StrokeCap.Round, join = StrokeJoin.Round))
-                drawPath(path, Color.White.copy(alpha = v * (0.6f + 0.4f * wgt)), style = Stroke(width = 2.4f * wgt + 0.6f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-            }
+            val t = info.time.floatValue
+            val fl = info.flash.floatValue
+            drawIntoCanvas { Ambient.draw(it.nativeCanvas, size.width, size.height, st, t, u, fl) }
         }
     }
 }
@@ -421,6 +414,8 @@ fun Modifier.glass(reg: GlassRegistry, key: String, radius: Dp = 24.dp, tint: Co
 
 @Composable
 fun GlassBackdrop(info: SkyInfo, reg: GlassRegistry, radiusDp: Dp = 22.dp) {
+    // Beim ruhigen Himmel reicht die getönte Glasfläche – kein zweiter, unscharfer Himmel nötig
+    if (true) return
     if (Build.VERSION.SDK_INT < 33 || SkyQuality.level == 0 || !SkyShader.ok()) return
     val r = with(LocalDensity.current) { radiusDp.toPx() }
     BoxWithConstraints(

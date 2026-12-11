@@ -62,7 +62,7 @@ object Weather {
     fun refreshIfNeeded(ctx: Context, lat: Double, lng: Double, done: () -> Unit) {
         current(ctx)
         val m = mem
-        val fresh = m != null && System.currentTimeMillis() - m.at < 30 * 60_000L &&
+        val fresh = m != null && System.currentTimeMillis() - m.at < 15 * 60_000L &&
             Mosques.distance(lat, lng, memLat, memLng) < 5_000f
         if (fresh || loading) return
         loading = true
@@ -85,6 +85,40 @@ object Weather {
             }
             loading = false
         }.start()
+    }
+
+    /** Niederschlag der aktuellen 15 Minuten in mm (GeoSphere-Nowcast, nur Österreich); null = keine Daten. */
+    private fun radarNow(lat: Double, lng: Double): Double? {
+        if (lat < 46.3 || lat > 49.1 || lng < 9.4 || lng > 17.2) return null
+        return try {
+            val url = "https://dataset.api.hub.geosphere.at/v1/timeseries/forecast/nowcast-v1-15min-1km?lat_lon=" +
+                "%.4f,%.4f".format(Locale.US, lat, lng) + "&parameters=rr&output_format=geojson"
+            val conn = URL(url).openConnection() as HttpURLConnection
+            conn.connectTimeout = 10_000
+            conn.readTimeout = 15_000
+            conn.setRequestProperty("User-Agent", UA)
+            if (conn.responseCode != 200) { conn.disconnect(); return null }
+            val body = conn.inputStream.bufferedReader().use { it.readText() }
+            conn.disconnect()
+            val o = JSONObject(body)
+            val times = o.optJSONArray("timestamps")
+            val data = o.getJSONArray("features").getJSONObject(0).getJSONObject("properties")
+                .getJSONObject("parameters").getJSONObject("rr").getJSONArray("data")
+            if (data.length() == 0) return null
+            // Wert für „jetzt“: letzter Zeitpunkt, der nicht in der Zukunft liegt (sonst der erste)
+            var idx = 0
+            if (times != null) {
+                val now = System.currentTimeMillis()
+                for (i in 0 until minOf(times.length(), data.length())) {
+                    val ms = try { java.time.OffsetDateTime.parse(times.getString(i)).toInstant().toEpochMilli() } catch (e: Exception) { Long.MAX_VALUE }
+                    if (ms <= now) idx = i
+                }
+            }
+            val v = data.optDouble(idx, Double.NaN)
+            if (v.isNaN()) null else maxOf(0.0, v)
+        } catch (e: Exception) {
+            null
+        }
     }
 
     private fun fetch(lat: Double, lng: Double): Wx? {
@@ -124,8 +158,17 @@ object Weather {
         val snow = symbol.contains("snow") || symbol.contains("sleet")
         var rain = (precip / 4.0).toFloat().coerceIn(0f, 1f)
         if (rain < 0.05f && (symbol.contains("rain") || symbol.contains("sleet") || symbol.contains("snow"))) rain = 0.15f
+        // In Österreich: echtes Regenradar (GeoSphere Austria, alle 15 Min) statt Vorhersage –
+        // regnet es gerade nicht, wird auch kein Regen gezeigt
+        val radar = radarNow(lat, lng)
+        var snowNow = snow
+        if (radar != null) {
+            val mmh = radar * 4.0  // mm pro 15 Min → mm pro Stunde
+            rain = if (mmh < 0.1) 0f else (mmh / 4.0).toFloat().coerceIn(0.08f, 1f)
+            if (rain > 0f && !snowNow && !temp.isNaN() && temp <= 0.5) snowNow = true
+        }
         return Wx(
-            cloud.coerceIn(0f, 1f), rain, snow, thunder,
+            cloud.coerceIn(0f, 1f), rain, snowNow, thunder,
             if (symbol.contains("fog")) maxOf(fog, 0.75f) else fog.coerceIn(0f, 1f),
             wind, if (temp.isNaN()) null else Math.round(temp).toInt(), now
         )
