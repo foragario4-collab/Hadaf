@@ -104,7 +104,7 @@ class RadarService : Service(), LocationListener {
             screenReg = true
             try {
                 registerReceiver(screen, android.content.IntentFilter().apply {
-                    addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF)
+                    addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_USER_PRESENT)
                 })
             } catch (e: Exception) { }
         }
