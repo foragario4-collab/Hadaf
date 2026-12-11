@@ -49,7 +49,7 @@ adb shell input keyevent KEYCODE_SLEEP; sleep 6
 echo "=== DUNKEL ==="; notif
 adb shell dumpsys activity activities | grep -i "aodactivity" | head -3 || true
 shot "3-dunkel" 1
-adb logcat -d | grep -E "HadafAod" | tail -20 || true
+adb logcat -d | grep -iE "HadafAod|FullScreen|FSI|VisualInterruption|AodActivity|BAL_|Background activity" | tail -40 || true
 # Antippen → Sperrbildschirm
 adb shell input tap 540 1200; sleep 3
 echo "=== SPERRBILDSCHIRM ==="; notif
@@ -62,3 +62,12 @@ shot "5-wieder-entsperrt" 1
 adb shell cmd statusbar expand-notifications; shot "6-wieder-leiste" 3
 adb shell cmd statusbar collapse
 adb logcat -d | grep -iE "HadafAod|AndroidRuntime|FATAL" | tail -30 || true
+
+# Zweiter Durchgang mit Erlaubnis „Über anderen Apps“
+adb shell appops set $PKG SYSTEM_ALERT_WINDOW allow || true
+adb logcat -c
+adb shell input keyevent KEYCODE_HOME; sleep 2
+adb shell input keyevent KEYCODE_SLEEP; sleep 6
+adb shell dumpsys activity activities | grep -i "aodactivity" | head -3 || true
+shot "7-dunkel-overlay" 1
+adb logcat -d | grep -iE "HadafAod|FullScreen|FSI|AodActivity|BAL_" | tail -30 || true

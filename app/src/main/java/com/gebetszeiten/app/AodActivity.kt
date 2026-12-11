@@ -69,10 +69,8 @@ class AodActivity : Activity() {
             val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
             val fsi = Build.VERSION.SDK_INT < 34 || nm.canUseFullScreenIntent()
             android.util.Log.i("HadafAod", "show fsi=$fsi overlay=${Settings.canDrawOverlays(ctx)}")
-            if (!fsi) {
-                if (Settings.canDrawOverlays(ctx)) try { ctx.startActivity(i) } catch (e: Exception) { }
-                return
-            }
+            if (Settings.canDrawOverlays(ctx)) try { ctx.startActivity(i) } catch (e: Exception) { }
+            if (!fsi) return
             // wie ein Wecker: Vollbild-Mitteilung öffnet die Seite bei ausgeschaltetem Bildschirm
             nm.createNotificationChannel(NotificationChannel(CH_AOD, t("big_aod"), NotificationManager.IMPORTANCE_HIGH).apply {
                 setSound(null, null); enableVibration(false); setShowBadge(false)
