@@ -102,17 +102,12 @@ object Prefs {
     /** Helligkeit der Always-on-Seite in Prozent (10–100): bis 50 % wird die Schrift dunkler, darüber der Bildschirm heller */
     var aodLevel: Int
         get() = sp.getInt("aodLevel", 40)
-        set(v) = edit { putInt("aodLevel", v.coerceIn(10, 100)) }
+        set(v) = edit { putInt("aodLevel", v.coerceIn(5, 100)) }
 
     /** Eigene Always-on-Anzeige mit großer Zeit, wenn der Bildschirm ausgeht */
     var bigAod: Boolean
         get() = sp.getBoolean("bigAod", true)
         set(v) = edit { putBoolean("bigAod", v) }
-
-    /** Helligkeit der Schrift auf der dunklen Seite in Prozent */
-    var aodDim: Int
-        get() = sp.getInt("aodDim", 60)
-        set(v) = edit { putInt("aodDim", v) }
 
     /** Zeitpunkt des zuletzt mit „Gebetet ✓“ abgehakten Gebets */
     var prayedAt: Long
