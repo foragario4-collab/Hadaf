@@ -435,7 +435,8 @@ object Notifs {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         if (!on || !locked) {
             // Entsperrt: zusätzlich eine eigene Mitteilung mit großer Zeit (beim Herunterziehen sichtbar)
-            if (on && Build.VERSION.SDK_INT >= 36) {
+            // Entsperrt: nur die echte Live-Mitteilung (Pille oben). Eine zweite Mitteilung hat die Pille verdrängt.
+            if (false && on && Build.VERSION.SDK_INT >= 36) {
               try {
                 // Eigener „stiller“ Kanal: kein zusätzlicher Punkt oben in der Statusleiste,
                 // und Android bündelt sie nicht mit der Live-Mitteilung (andere Rubrik)
