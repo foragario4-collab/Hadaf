@@ -1,9 +1,6 @@
 name: Screenshots
 
 on:
-  workflow_run:
-    workflows: ["APK bauen"]
-    types: [completed]
   workflow_dispatch:
 
 permissions:
