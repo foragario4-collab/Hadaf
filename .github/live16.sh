@@ -35,6 +35,14 @@ adb shell chmod 660 /data/data/$PKG/shared_prefs/einstellungen.xml
 adb shell restorecon /data/data/$PKG/shared_prefs/einstellungen.xml || true
 # PIN setzen, damit es einen echten Sperrbildschirm gibt
 adb shell locksettings set-pin 1234 || true
+# Live-Updates (Pille) einschalten wie auf neueren Pixel-Versionen
+adb shell aflags list 2>/dev/null | grep -iE "rich_ongoing|promot|status_bar_chip|notif_chip|live_update" | head -20 || true
+for f in android.app.api_rich_ongoing android.app.ui_rich_ongoing com.android.systemui.status_bar_notification_chips com.android.systemui.promote_notifications_automatically android.app.api_rich_ongoing_permission; do adb shell aflags enable $f 2>&1 | head -2; done
+adb shell aflags list 2>/dev/null | grep -iE "rich_ongoing|notification_chips" | head -10 || true
+adb reboot; sleep 20; adb wait-for-device
+until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; do sleep 3; done
+sleep 10; adb root; sleep 4; adb wait-for-device
+adb shell aflags list 2>/dev/null | grep -iE "rich_ongoing|notification_chips" | head -10 || true
 adb shell getprop ro.build.version.release
 adb shell getprop ro.build.version.sdk
 
