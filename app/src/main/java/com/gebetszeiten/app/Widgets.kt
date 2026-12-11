@@ -461,7 +461,7 @@ object Widgets {
                     ctx.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true
             } catch (e: Exception) { false }
             val sp = ctx.getSharedPreferences("stackpos", Context.MODE_PRIVATE)
-            val fresh = locked && !sp.getBoolean("lockedFresh", false)
+            val fresh = !Prefs.stackKeep && locked && !sp.getBoolean("lockedFresh", false)
             sp.edit().putBoolean("lockedFresh", locked).apply()
             m.getAppWidgetIds(ComponentName(ctx, StackBigWidget::class.java)).forEach { pushStack(ctx, m, it, false, fresh) }
             m.getAppWidgetIds(ComponentName(ctx, StackSlimWidget::class.java)).forEach { pushStack(ctx, m, it, true, fresh) }

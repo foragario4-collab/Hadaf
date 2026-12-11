@@ -63,6 +63,7 @@ class RadarService : Service(), LocationListener {
     private val screen = object : android.content.BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             AodActivity.onScreen(c, i.action)
+            if (i.action == Intent.ACTION_USER_PRESENT) Updater.quickCheck(c)
             handler.removeCallbacks(tick)
             tick.run()
         }

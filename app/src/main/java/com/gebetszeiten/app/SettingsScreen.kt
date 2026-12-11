@@ -451,6 +451,12 @@ fun SettingsScreen(v: Int, onBack: () -> Unit = {}) {
                                 try { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_DREAM_SETTINGS)) } catch (e: Exception) { }
                             }
                         }
+                        // Verhalten der Stapel
+                        Section(t("stack_keep_sec")) {
+                            ToggleRow(t("stack_keep"), Prefs.stackKeep, first = true, sub = t("stack_keep_sub")) {
+                                Prefs.stackKeep = it; changed()
+                            }
+                        }
                         // Inhalt der Widget-Stapel
                         for (slim in listOf(false, true)) {
                             Section(t(if (slim) "st_stack_slim" else "st_stack"), footer = if (slim) null else t("stack_footer")) {

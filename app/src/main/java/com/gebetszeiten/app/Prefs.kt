@@ -109,6 +109,11 @@ object Prefs {
         get() = sp.getBoolean("bigAod", true)
         set(v) = edit { putBoolean("bigAod", v) }
 
+    /** Stapel-Widget: zuletzt gezeigte Karte behalten (nicht beim Sperren auf die erste springen) */
+    var stackKeep: Boolean
+        get() = sp.getBoolean("stackKeep", true)
+        set(v) = edit { putBoolean("stackKeep", v) }
+
     /** Zeitpunkt des zuletzt mit „Gebetet ✓“ abgehakten Gebets */
     var prayedAt: Long
         get() = sp.getLong("prayedAt", 0L)

@@ -101,28 +101,48 @@ object Updater {
 
     private const val JOB_ID = 4712
 
-    /** Alle 6 Stunden im Hintergrund nach einer neuen Version schauen (nur mit Internet). */
+    private const val PERIOD = 15 * 60_000L
+
+    /** Alle 15 Minuten (öfter erlaubt Android nicht) im Hintergrund nach einer neuen Version schauen. */
     fun scheduleAuto(ctx: Context) {
         val js = ctx.getSystemService(android.app.job.JobScheduler::class.java) ?: return
         if (!Prefs.autoUpdate) { js.cancel(JOB_ID); return }
-        if (js.getPendingJob(JOB_ID) != null) return
+        val pend = js.getPendingJob(JOB_ID)
+        if (pend != null && pend.intervalMillis == PERIOD) return
         val job = android.app.job.JobInfo.Builder(JOB_ID, android.content.ComponentName(ctx, AutoUpdateJob::class.java))
             .setRequiredNetworkType(android.app.job.JobInfo.NETWORK_TYPE_ANY)
-            .setPeriodic(6 * 3600_000L)
+            .setPersisted(true)
+            .setPeriodic(PERIOD)
             .build()
         try { js.schedule(job) } catch (e: Exception) { }
     }
 
-    /** Neue Version gefunden: installieren (still, wenn Android es erlaubt), sonst Hinweis zeigen. */
+    @Volatile private var busy = false
+
+    /** Beim Entsperren nachschauen (höchstens alle 5 Minuten) – so kommt ein Update fast sofort. */
+    fun quickCheck(ctx: Context) {
+        if (!Prefs.autoUpdate || busy) return
+        val sp = ctx.applicationContext.getSharedPreferences("update", Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        if (now - sp.getLong("quick", 0L) < 5 * 60_000L) return
+        sp.edit().putLong("quick", now).apply()
+        autoInstall(ctx) { }
+    }
+
+    /** Neue Version gefunden: sofort Mitteilung, laden und installieren (still, wenn Android es erlaubt). */
     fun autoInstall(ctx: Context, done: () -> Unit) {
         val app = ctx.applicationContext
+        if (busy) { done(); return }
+        busy = true
+        val end = { busy = false; done() }
         check { rel, _ ->
-            if (rel == null || !isNewer(rel) || currentBuild <= 0) { done(); return@check }
-            if (!Prefs.autoUpdate || !canInstall(app)) { notifyNew(app, rel); done(); return@check }
+            if (rel == null || !isNewer(rel) || currentBuild <= 0) { end(); return@check }
+            if (!Prefs.autoUpdate || !canInstall(app)) { notifyNew(app, rel); end(); return@check }
             app.getSharedPreferences("update", Context.MODE_PRIVATE).edit().putInt("autoBuild", rel.build).apply()
+            notifyLoading(app, rel)
             install(app, rel, { }) { err ->
                 if (err != null) notifyNew(app, rel)
-                done()
+                end()
             }
         }
     }
@@ -156,6 +176,21 @@ object Updater {
             .setContentText(t("n_update_ready_sub"))
             .setContentIntent(pi)
             .setAutoCancel(true)
+            .build()
+        try { nm.notify(NOTIF_ID, n) } catch (e: SecurityException) { }
+    }
+
+    /** Sofort beim Finden: „Update wird installiert“ */
+    private fun notifyLoading(ctx: Context, rel: Release) {
+        val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
+        nm.createNotificationChannel(NotificationChannel(CH_UPDATE, t("ch_update"), NotificationManager.IMPORTANCE_DEFAULT))
+        val n = Notification.Builder(ctx, CH_UPDATE)
+            .setSmallIcon(R.drawable.ic_live_dot)
+            .setContentTitle(t("n_update_title"))
+            .setContentText(t("n_update_loading", rel.build))
+            .setProgress(0, 0, true)
+            .setOnlyAlertOnce(true)
+            .setTimeoutAfter(10 * 60_000L)
             .build()
         try { nm.notify(NOTIF_ID, n) } catch (e: SecurityException) { }
     }
