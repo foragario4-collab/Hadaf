@@ -405,14 +405,19 @@ object Notifs {
             .setWhen(ev.at)
             .setShowWhen(true)
             .setCategory(Notification.CATEGORY_PROGRESS)
-            .setTimeoutAfter((ev.at - now + 60_000L).coerceAtLeast(60_000L))
+            // kein setTimeoutAfter: eine Mitteilung mit Ablaufzeit zeigt Android nicht als Live-Update (Pille).
+            // Der Dienst ersetzt sie ohnehin jede halbe Minute bzw. beendet sie selbst.
             .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setColor(0xFF0B6E5F.toInt())
             .addExtras(extras)
         // Ganz schlicht, wie gewünscht: nur „Asr in“ und daneben der laufende Timer (kein Balken, kein Zusatztext)
         val name = if (iftar) t("c_IFTAR") else ev.title
         val col = if (iftar) 0xFFE8875E.toInt() else if (night) 0xFF8F8BF0.toInt() else if (ev.kind == Kind.SUNRISE) 0xFFFFC94D.toInt() else 0xFF4FD6BC.toInt()
         // Versuch für größere Schrift: die Restzeit steht selbst im Titel, doppelt so groß (wird alle 30 s erneuert)
         b.setColor(col).setContentTitle(bigTitle(t("w_x_in", name), ev.at - now)).setShowWhen(false).setUsesChronometer(false)
+        // gleich aufgebaut wie die Radar-Mitteilung (die bei dir die Pille zeigt): mit kurzem Text und Textstil
+        val atTxt = t("w_at") + " " + Fmt.time(ev.at)
+        b.setContentText(atTxt).setStyle(Notification.BigTextStyle().bigText(atTxt))
         setChip(b, if (iftar) t("c_IFTAR") + " " + chipTime(ev.at - now) else chipText(ev, ev.at - now))
         if (Prefs.bigNotif) bigView(ctx, b, t("w_x_in", name), ev.at - now) else bigOff(ctx)
         return b.build()
