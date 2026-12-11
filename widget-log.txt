@@ -1,0 +1,120 @@
+V/SystemServerTimingAsync( 2316): ssm.onUnlockedUser-0_com.android.server.appwidget.AppWidgetService took to complete: 0ms
+I/AppWidgetServiceImpl( 2316): Widget update scheduled on unlock AppWidgetId{2:Host{HostId{user:0, app:10112, hostId:1026, pkg:com.android.launcher3}}:Provider{ProviderId{user:0, app:10105, cmp:ComponentInfo{com.android.quicksearchbox/com.android.quicksearchbox.SearchWidgetProvider}}}}
+I/AppWidgetServiceImpl( 2316): Processing of handleUserUnlocked u0 took 24 ms
+I/AppWidgetServiceImpl( 2316): Widget update received AppWidgetId{2:Host{HostId{user:0, app:10112, hostId:1026, pkg:com.android.launcher3}}:Provider{ProviderId{user:0, app:10105, cmp:ComponentInfo{com.android.quicksearchbox/com.android.quicksearchbox.SearchWidgetProvider}}}}
+W/system_server( 2316): Long monitor contention with owner main (2316) at void com.android.server.am.ActivityManagerService.finishReceiver(android.os.IBinder, int, java.lang.String, android.os.Bundle, boolean, int)(ActivityManagerService.java:15446) waiters=1 in void com.android.server.am.BroadcastQueueModernImpl.updateRunningList() for 147ms
+W/system_server( 2316): Long monitor contention with owner ActivityManager (2349) at void com.android.server.am.BroadcastQueueModernImpl.checkPendingColdStartValidity()(BroadcastQueueModernImpl.java:559) waiters=1 in int com.android.server.am.ActivityManagerService.bindServiceInstance(android.app.IApplicationThread, android.os.IBinder, android.content.Intent, java.lang.String, android.app.IServiceConnection, long, java.lang.String, boolean, int, java.lang.String, android.app.IApplicationThread, java.lang.String, int) for 305ms
+I/BroadcastQueue( 2316): BOOT_COMPLETED_BROADCAST_COMPLETION_LATENCY_REPORTED action:android.intent.action.LOCKED_BOOT_COMPLETED dispatchLatency:7 completeLatency:4254 dispatchRealLatency:7 completeRealLatency:4254 receiversSize:4 userId:0 userType:android.os.usertype.full.SYSTEM
+E/AggregateFuture( 3277): java.lang.IllegalStateException: Setup parameters does not exist!
+W/Telephony( 2692): registerMmTelCapabilityCallback: registration failed, no ImsService available. Exception: code: 1
+W/Telephony( 2692): registerImsRegistrationCallback: registration failed, no ImsService available. Exception: code: 1
+W/Telephony( 2692): registerMmTelCapabilityCallback: registration failed, no ImsService available. Exception: code: 1
+E/TaskWorkerFactory( 3277): java.lang.NoSuchMethodException: com.android.devicelockcontroller.provision.worker.DeviceCheckInWorker.<init> [class android.content.Context, class androidx.work.WorkerParameters, interface com.google.common.util.concurrent.ListeningExecutorService]
+W/Telephony( 2692): registerMmTelCapabilityCallback: registration failed, no ImsService available. Exception: code: 1
+E/SystemServiceRegistry( 2584): android.os.ServiceManager$ServiceNotFoundException: No service published for: ethernet
+E/WifiStaIfaceAidlImpl( 2316): installApfPacketFilter failed with service-specific exception: android.os.ServiceSpecificException:  (code 4)
+E/WifiStaIfaceAidlImpl( 2316): installApfPacketFilter failed with service-specific exception: android.os.ServiceSpecificException:  (code 4)
+D/SystemServerTimingAsync( 2316): ssm.onCompletedEventUser-0_{|Unlocked|}_com.android.server.appwidget.AppWidgetService
+V/SystemServerTimingAsync( 2316): ssm.onCompletedEventUser-0_{|Unlocked|}_com.android.server.appwidget.AppWidgetService took to complete: 0ms
+I/netd    ( 2261): networkAddInterface(101, wlan0) -> ServiceSpecificException(64, "Machine is not on the network") <0.03ms>
+E/WifiStaIfaceAidlImpl( 2316): setDtimMultiplier failed with service-specific exception: android.os.ServiceSpecificException:  (code 4)
+W/ConnectivityService( 2316): Exception adding interface: android.os.ServiceSpecificException: Machine is not on the network (code 64)
+I/netd    ( 2261): networkAddRouteParcel(101, RouteInfoParcel{destination: fe80::/64, ifName: wlan0, nextHop: , mtu: 0}) -> ServiceSpecificException(64, "Machine is not on the network") <0.01ms>
+W/ModernMediaScanner( 3135): Failed to visit /system/media: java.nio.file.NoSuchFileException: /system/media
+W/ModernMediaScanner( 3135): Failed to visit /oem/media: java.nio.file.NoSuchFileException: /oem/media
+I/netd    ( 2261): networkAddRouteParcel(101, RouteInfoParcel{destination: 10.0.2.0/24, ifName: wlan0, nextHop: , mtu: 0}) -> ServiceSpecificException(64, "Machine is not on the network") <0.03ms>
+E/ConnectivityService( 2316): Exception in networkAddRouteParcel for non-gateway: android.os.ServiceSpecificException: Machine is not on the network (code 64)
+I/netd    ( 2261): networkAddRouteParcel(101, RouteInfoParcel{destination: 0.0.0.0/0, ifName: wlan0, nextHop: 10.0.2.2, mtu: 0}) -> ServiceSpecificException(64, "Machine is not on the network") <0.02ms>
+E/ConnectivityService( 2316): Exception in networkAddRouteParcel for gateway: android.os.ServiceSpecificException: Machine is not on the network (code 64)
+E/WifiStaIfaceAidlImpl( 2316): installApfPacketFilter failed with service-specific exception: android.os.ServiceSpecificException:  (code 4)
+E/WifiStaIfaceAidlImpl( 2316): stopRssiMonitoring failed with service-specific exception: android.os.ServiceSpecificException:  (code 5)
+E/WifiStaIfaceAidlImpl( 2316): installApfPacketFilter failed with service-specific exception: android.os.ServiceSpecificException:  (code 4)
+E/WifiStaIfaceAidlImpl( 2316): setDtimMultiplier failed with service-specific exception: android.os.ServiceSpecificException:  (code 4)
+W/Binder  ( 2316): Caught a RuntimeException from the binder stub implementation.
+W/Binder  ( 2316): java.lang.SecurityException: Need REGISTER_STATS_PULL_ATOM permission.: Neither user 10112 nor current process has android.permission.REGISTER_STATS_PULL_ATOM.
+I/BroadcastQueue( 2316): BOOT_COMPLETED_BROADCAST_COMPLETION_LATENCY_REPORTED action:android.intent.action.BOOT_COMPLETED dispatchLatency:-39411 completeLatency:7180 dispatchRealLatency:-39411 completeRealLatency:7180 receiversSize:49 userId:0 userType:android.os.usertype.full.SYSTEM
+W/ModernMediaScanner( 3135): Failed to apply ContentProviderOperation(type=insert uri=content://media/internal/file values={instance_id=null, compilation=null, disc_number=0, duration=10214, is_ringtone=1, album_artist=null, resolution=null, orientation=null, artist=pdx, author=null, height=null, is_drm=0, is_audiobook=0, date_modified=1702767290, writer=null, composer=null, _modifier=3, is_recording=0, datetaken=null, mime_type=audio/ogg, is_notification=0, bitrate=96000, cd_track_number=0, xmp=[], year=null, _data=/product/media/audio/ringtones/PERSEUS.ogg, _size=112981, album=Unknown, genre=Unknown, is_alarm=0, title=Perseus, track=0, width=null, is_music=0, document_id=null, is_podcast=0, capture_framerate=null, num_tracks=1, original_document_id=null, media_type=2} exceptionAllowed)
+W/ModernMediaScanner( 3135): android.database.sqlite.SQLiteConstraintException: UNIQUE constraint failed: files._data (code 2067 SQLITE_CONSTRAINT_UNIQUE)
+E/RkpdPeriodicProvisioner( 3632): com.android.rkpdapp.RkpdException: HTTP error status encountered: 400
+W/ModernMediaScanner( 3135): Failed to apply ContentProviderOperation(type=insert uri=content://media/internal/file values={instance_id=null, compilation=null, disc_number=0, duration=4383, is_ringtone=0, album_artist=null, resolution=null, orientation=null, artist=Unknown, author=null, height=null, is_drm=0, is_audiobook=0, date_modified=1702767290, writer=null, composer=null, _modifier=3, is_recording=0, datetaken=null, mime_type=audio/ogg, is_notification=1, bitrate=96000, cd_track_number=null, xmp=[], year=null, _data=/product/media/audio/notifications/Vega.ogg, _size=29310, album=notifications, genre=null, is_alarm=0, title=Vega, track=null, width=null, is_music=0, document_id=null, is_podcast=0, capture_framerate=null, num_tracks=1, original_document_id=null, media_type=2} exceptionAllowed)
+W/ModernMediaScanner( 3135): android.database.sqlite.SQLiteConstraintException: UNIQUE constraint failed: files._data (code 2067 SQLITE_CONSTRAINT_UNIQUE)
+W/ModernMediaScanner( 3135): Failed to apply ContentProviderOperation(type=insert uri=content://media/internal/file values={instance_id=null, compilation=null, disc_number=null, duration=1000, is_ringtone=0, album_artist=null, resolution=null, orientation=null, artist=pdx, author=null, height=null, is_drm=0, is_audiobook=0, date_modified=1702767290, writer=null, composer=null, _modifier=3, is_recording=0, datetaken=null, mime_type=audio/ogg, is_notification=1, bitrate=80000, cd_track_number=2dB214a, xmp=[], year=null, _data=/product/media/audio/notifications/arcturus.ogg, _size=7908, album=notifications, genre=null, is_alarm=0, title=Arcturus, track=null, width=null, is_music=0, document_id=null, is_podcast=0, capture_framerate=null, num_tracks=1, original_document_id=null, media_type=2} exceptionAllowed)
+W/ModernMediaScanner( 3135): android.database.sqlite.SQLiteConstraintException: UNIQUE constraint failed: files._data (code 2067 SQLITE_CONSTRAINT_UNIQUE)
+W/MediaProvider( 3135): java.io.IOException: Failed to update quota type for /storage/emulated/0/Android
+W/MediaProvider( 3135): java.io.IOException: Failed to update quota type for /storage/emulated/0/Android/media
+D/AppWidgetServiceImpl( 2316): Provider info from ComponentInfo{com.android.messaging/com.android.messaging.widget.BugleWidgetProvider} won't be persisted.
+D/AppWidgetServiceImpl( 2316): Provider info from ComponentInfo{com.android.messaging/com.android.messaging.widget.WidgetConversationProvider} won't be persisted.
+D/AppWidgetServiceImpl( 2316): Provider info from ComponentInfo{com.android.calendar/com.android.calendar.widget.CalendarAppWidgetProvider} won't be persisted.
+D/StrictMode( 3013): Caused by: java.lang.Throwable: Explicit termination method 'AbstractCursor.close' not called
+E/BackupHelper( 2609): java.io.FileNotFoundException: /data/user_de/0/com.android.permissioncontroller/files/delayed_restore_permissions.xml: open failed: ENOENT (No such file or directory)
+E/BackupHelper( 2609): Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+D/AppWidgetServiceImpl( 2316): Provider info from ComponentInfo{com.gebetszeiten.app/com.gebetszeiten.app.MediumWidget} won't be persisted.
+D/AppWidgetServiceImpl( 2316): Provider info from ComponentInfo{com.gebetszeiten.app/com.gebetszeiten.app.SmallWidget} won't be persisted.
+D/AppWidgetServiceImpl( 2316): Provider info from ComponentInfo{com.gebetszeiten.app/com.gebetszeiten.app.RingWidget} won't be persisted.
+D/AppWidgetServiceImpl( 2316): Provider info from ComponentInfo{com.gebetszeiten.app/com.gebetszeiten.app.BarWidget} won't be persisted.
+D/AppWidgetServiceImpl( 2316): Provider info from ComponentInfo{com.gebetszeiten.app/com.gebetszeiten.app.MosqueWidget} won't be persisted.
+D/AppWidgetServiceImpl( 2316): Provider info from ComponentInfo{com.gebetszeiten.app/com.gebetszeiten.app.SunWidget} won't be persisted.
+D/AppWidgetServiceImpl( 2316): Provider info from ComponentInfo{com.gebetszeiten.app/com.gebetszeiten.app.SunNearWidget} won't be persisted.
+D/AppWidgetServiceImpl( 2316): Provider info from ComponentInfo{com.gebetszeiten.app/com.gebetszeiten.app.NearSlimWidget} won't be persisted.
+D/AppWidgetServiceImpl( 2316): Provider info from ComponentInfo{com.gebetszeiten.app/com.gebetszeiten.app.StackBigWidget} won't be persisted.
+D/AppWidgetServiceImpl( 2316): Provider info from ComponentInfo{com.gebetszeiten.app/com.gebetszeiten.app.StackSlimWidget} won't be persisted.
+D/AppWidgetServiceImpl( 2316): Provider info from ComponentInfo{com.gebetszeiten.app/com.gebetszeiten.app.NearWidget} won't be persisted.
+D/AppWidgetServiceImpl( 2316): Provider info from ComponentInfo{com.gebetszeiten.app/com.gebetszeiten.app.DayWidget} won't be persisted.
+D/AppWidgetServiceImpl( 2316): Provider info from ComponentInfo{com.gebetszeiten.app/com.gebetszeiten.app.BandWidget} won't be persisted.
+V/SplashScreenExceptionList( 2316): SplashScreen checking exception for package com.gebetszeiten.app (target sdk:35) -> false
+D/AppWidgetServiceImpl( 2316): Provider info from ComponentInfo{com.gebetszeiten.app/com.gebetszeiten.app.MediumWidget} won't be persisted.
+D/AppWidgetServiceImpl( 2316): Provider info from ComponentInfo{com.gebetszeiten.app/com.gebetszeiten.app.SmallWidget} won't be persisted.
+D/AppWidgetServiceImpl( 2316): Provider info from ComponentInfo{com.gebetszeiten.app/com.gebetszeiten.app.RingWidget} won't be persisted.
+D/AppWidgetServiceImpl( 2316): Provider info from ComponentInfo{com.gebetszeiten.app/com.gebetszeiten.app.BarWidget} won't be persisted.
+D/AppWidgetServiceImpl( 2316): Provider info from ComponentInfo{com.gebetszeiten.app/com.gebetszeiten.app.MosqueWidget} won't be persisted.
+D/AppWidgetServiceImpl( 2316): Provider info from ComponentInfo{com.gebetszeiten.app/com.gebetszeiten.app.SunWidget} won't be persisted.
+D/AppWidgetServiceImpl( 2316): Provider info from ComponentInfo{com.gebetszeiten.app/com.gebetszeiten.app.SunNearWidget} won't be persisted.
+D/AppWidgetServiceImpl( 2316): Provider info from ComponentInfo{com.gebetszeiten.app/com.gebetszeiten.app.NearSlimWidget} won't be persisted.
+D/AppWidgetServiceImpl( 2316): Provider info from ComponentInfo{com.gebetszeiten.app/com.gebetszeiten.app.StackBigWidget} won't be persisted.
+D/AppWidgetServiceImpl( 2316): Provider info from ComponentInfo{com.gebetszeiten.app/com.gebetszeiten.app.StackSlimWidget} won't be persisted.
+D/AppWidgetServiceImpl( 2316): Provider info from ComponentInfo{com.gebetszeiten.app/com.gebetszeiten.app.NearWidget} won't be persisted.
+D/AppWidgetServiceImpl( 2316): Provider info from ComponentInfo{com.gebetszeiten.app/com.gebetszeiten.app.DayWidget} won't be persisted.
+D/AppWidgetServiceImpl( 2316): Provider info from ComponentInfo{com.gebetszeiten.app/com.gebetszeiten.app.BandWidget} won't be persisted.
+W/system_server( 2316): Long monitor contention with owner android.bg (2348) at void com.android.server.appwidget.AppWidgetServiceImpl$SaveStateRunnable.run()(AppWidgetServiceImpl.java:4516) waiters=0 in int[] com.android.server.appwidget.AppWidgetServiceImpl.getAppWidgetIds(android.content.ComponentName) for 289ms
+E/WifiHealthMonitor( 2316):  Hit PackageManager exception
+E/WifiHealthMonitor( 2316): android.content.pm.PackageManager$NameNotFoundException: No module info for package: com.android.wifi
+W/MessageQueue( 4179): java.lang.IllegalStateException: Handler (android.os.Handler) {96e134d} sending message to a Handler on a dead thread
+W/Binder  ( 4179): Caught a RuntimeException from the binder stub implementation.
+W/Binder  ( 4179): java.util.concurrent.RejectedExecutionException: Handler (android.os.Handler) {96e134d} is shutting down
+W/WindowManager( 2316): android.os.DeadObjectException
+W/WindowManager( 2316): android.os.DeadObjectException
+W/WindowManager( 2316): Exception thrown during dispatchAppVisibility Window{5d0c40f u0 com.gebetszeiten.app/com.gebetszeiten.app.MainActivity EXITING}
+W/WindowManager( 2316): android.os.DeadObjectException
+V/SplashScreenExceptionList( 2316): SplashScreen checking exception for package com.gebetszeiten.app (target sdk:35) -> false
+W/LocationManagerService( 2316): java.lang.IllegalArgumentException
+E/SystemServiceRegistry( 2584): android.os.ServiceManager$ServiceNotFoundException: No service published for: ethernet
+E/SystemServiceRegistry( 2584): android.os.ServiceManager$ServiceNotFoundException: No service published for: ethernet
+E/SystemServiceRegistry( 2584): android.os.ServiceManager$ServiceNotFoundException: No service published for: ethernet
+W/LocationManagerService( 2316): java.lang.IllegalArgumentException
+W/WindowManager( 2316): android.os.DeadObjectException
+W/WindowManager( 2316): android.os.DeadObjectException
+W/WindowManager( 2316): Exception thrown during dispatchAppVisibility Window{5fa9806 u0 com.gebetszeiten.app/com.gebetszeiten.app.MainActivity EXITING}
+W/WindowManager( 2316): android.os.DeadObjectException
+V/SplashScreenExceptionList( 2316): SplashScreen checking exception for package com.gebetszeiten.app (target sdk:35) -> false
+W/DisplayManagerService( 2316): android.os.DeadObjectException
+W/LocationManagerService( 2316): java.lang.IllegalArgumentException
+E/WifiStaIfaceAidlImpl( 2316): installApfPacketFilter failed with service-specific exception: android.os.ServiceSpecificException:  (code 4)
+V/SplashScreenExceptionList( 2316): SplashScreen checking exception for package com.gebetszeiten.app (target sdk:35) -> false
+D/AndroidRuntime( 5207): Calling main entry com.android.commands.appwidget.AppWidget
+V/SplashScreenExceptionList( 2316): SplashScreen checking exception for package com.gebetszeiten.app (target sdk:35) -> false
+I/AppWidgetServiceImpl( 2316): Bound widget 4 to provider ProviderId{user:0, app:10141, cmp:ComponentInfo{com.gebetszeiten.app/com.gebetszeiten.app.StackBigWidget}}
+I/AppWidgetServiceImpl( 2316): Bound widget 5 to provider ProviderId{user:0, app:10141, cmp:ComponentInfo{com.gebetszeiten.app/com.gebetszeiten.app.StackSlimWidget}}
+I/AppWidgetServiceImpl( 2316): Bound widget 6 to provider ProviderId{user:0, app:10141, cmp:ComponentInfo{com.gebetszeiten.app/com.gebetszeiten.app.NearSlimWidget}}
+I/AppWidgetServiceImpl( 2316): Bound widget 7 to provider ProviderId{user:0, app:10141, cmp:ComponentInfo{com.gebetszeiten.app/com.gebetszeiten.app.NearWidget}}
+V/SplashScreenExceptionList( 2316): SplashScreen checking exception for package com.gebetszeiten.app (target sdk:35) -> false
+V/SplashScreenExceptionList( 2316): SplashScreen checking exception for package com.gebetszeiten.app (target sdk:35) -> false
+V/SplashScreenExceptionList( 2316): SplashScreen checking exception for package com.gebetszeiten.app (target sdk:35) -> false
+V/SplashScreenExceptionList( 2316): SplashScreen checking exception for package com.gebetszeiten.app (target sdk:35) -> false
+V/SplashScreenExceptionList( 2316): SplashScreen checking exception for package com.gebetszeiten.app (target sdk:35) -> false
+V/SplashScreenExceptionList( 2316): SplashScreen checking exception for package com.gebetszeiten.app (target sdk:35) -> false
+V/SplashScreenExceptionList( 2316): SplashScreen checking exception for package com.gebetszeiten.app (target sdk:35) -> false
+V/SplashScreenExceptionList( 2316): SplashScreen checking exception for package com.gebetszeiten.app (target sdk:35) -> false
+V/SplashScreenExceptionList( 2316): SplashScreen checking exception for package com.gebetszeiten.app (target sdk:35) -> false
+V/SplashScreenExceptionList( 2316): SplashScreen checking exception for package com.gebetszeiten.app (target sdk:35) -> false
+V/SplashScreenExceptionList( 2316): SplashScreen checking exception for package com.gebetszeiten.app (target sdk:35) -> false
+V/SplashScreenExceptionList( 2316): SplashScreen checking exception for package com.gebetszeiten.app (target sdk:35) -> false
