@@ -123,11 +123,13 @@ class AodActivity : Activity() {
         setShowWhenLocked(true)
         setTurnScreenOn(true)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        val lv = Prefs.aodLevel
         window.attributes = window.attributes.apply {
-            screenBrightness = 0.01f
+            screenBrightness = if (lv <= 50) 0.01f else 0.01f + (lv - 50) / 50f * 0.4f
             if (Build.VERSION.SDK_INT >= 28) layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
         val v = NightView(this)
+        v.alpha = 0.2f + 0.8f * (minOf(lv, 50) / 50f)
         view = v
         v.setOnClickListener { suppressed = false; finish() }
         setContentView(v)

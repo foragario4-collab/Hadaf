@@ -99,6 +99,11 @@ object Prefs {
         get() = sp.getBoolean("bigNotif", true)
         set(v) = edit { putBoolean("bigNotif", v) }
 
+    /** Helligkeit der Always-on-Seite in Prozent (10–100): bis 50 % wird die Schrift dunkler, darüber der Bildschirm heller */
+    var aodLevel: Int
+        get() = sp.getInt("aodLevel", 40)
+        set(v) = edit { putInt("aodLevel", v.coerceIn(10, 100)) }
+
     /** Eigene Always-on-Anzeige mit großer Zeit, wenn der Bildschirm ausgeht */
     var bigAod: Boolean
         get() = sp.getBoolean("bigAod", true)

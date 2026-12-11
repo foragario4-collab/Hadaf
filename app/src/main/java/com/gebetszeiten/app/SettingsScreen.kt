@@ -341,6 +341,14 @@ fun SettingsScreen(v: Int, onBack: () -> Unit = {}) {
                                     ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + ctx.packageName)))
                                 } catch (e: Exception) { }
                             }
+                            if (Prefs.bigAod) {
+                                StepperRow(t("aod_level"), "${Prefs.aodLevel} %",
+                                    onMinus = { Prefs.aodLevel = Prefs.aodLevel - 10; changed() },
+                                    onPlus = { Prefs.aodLevel = Prefs.aodLevel + 10; changed() })
+                                ButtonRow(t("aod_preview")) {
+                                    try { ctx.startActivity(android.content.Intent(ctx, AodActivity::class.java)) } catch (e: Exception) { }
+                                }
+                            }
                             if (Prefs.bigAod && !AodActivity.allowed(ctx)) ButtonRow(t("big_aod_perm")) {
                                 try {
                                     ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + ctx.packageName)))
