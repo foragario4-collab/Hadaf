@@ -372,6 +372,7 @@ class RadarService : Service(), LocationListener {
                 else Notifs.bigView(this, b, t("w_x_in", tLabel), eTarget - now)
             } else Notifs.bigOff(this)
             Notifs.setChip(b, if (leave > now) t("c_leave") + " " + Fmt.time(leave) else Notifs.chipText(next, next.at - now))
+            Notifs.textIcon(this, b, if (leave > now) t("c_leave") + " " + Fmt.time(leave) else Notifs.chipText(next, next.at - now))
         } else if (live16 && !gpsOff) {
             // Keine Moschee in der Nähe oder Gebet verpasst: gleich schlicht wie die normale Live-Anzeige –
             // „Asr in 1:39“, am Sperrbildschirm groß, im Always-on-Display als Live-Balken
@@ -382,6 +383,7 @@ class RadarService : Service(), LocationListener {
             b.setStyle(null)
             if (Prefs.bigNotif) Notifs.bigView(this, b, label, next.at - now) else Notifs.bigOff(this)
             Notifs.setChip(b, Notifs.chipText(next, next.at - now))
+            Notifs.textIcon(this, b, Notifs.chipText(next, next.at - now))
         } else {
             Notifs.bigOff(this)
             Notifs.applyLiveStyle(b, pct, Notifs.chipText(next, next.at - now))

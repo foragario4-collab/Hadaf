@@ -114,6 +114,11 @@ object Prefs {
         get() = sp.getBoolean("stackKeep", true)
         set(v) = edit { putBoolean("stackKeep", v) }
 
+    /** Statusleiste: 0 = Pille (Live-Update), 1 = Text-Symbol ohne Pille */
+    var pillStyle: Int
+        get() = sp.getInt("pillStyle", 1)
+        set(v) = edit { putInt("pillStyle", v) }
+
     /** Zeitpunkt des zuletzt mit „Gebetet ✓“ abgehakten Gebets */
     var prayedAt: Long
         get() = sp.getLong("prayedAt", 0L)

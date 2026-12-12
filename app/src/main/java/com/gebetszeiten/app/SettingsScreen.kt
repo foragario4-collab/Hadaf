@@ -334,6 +334,7 @@ fun SettingsScreen(v: Int, onBack: () -> Unit = {}) {
                             ToggleRow(t("sec_live"), Prefs.live, first = true) { Prefs.live = it; changed() }
                             ToggleRow(t("live_always"), Prefs.liveAlways, sub = t("live_always_sub")) { Prefs.liveAlways = it; changed() }
                             ToggleRow(t("big_notif"), Prefs.bigNotif, sub = t("big_notif_sub")) { Prefs.bigNotif = it; changed() }
+                            ToggleRow(t("text_icon"), Prefs.pillStyle == 1, sub = t("text_icon_sub")) { Prefs.pillStyle = if (it) 1 else 0; changed() }
                             if (android.os.Build.VERSION.SDK_INT >= 36) {
                                 // Pille oben: nur wenn Android „Live-Updates“ für Hadaf erlaubt
                                 val (allowed, shown) = Notifs.pillState(ctx)

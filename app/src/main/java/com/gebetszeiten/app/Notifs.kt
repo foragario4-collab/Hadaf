@@ -425,6 +425,7 @@ object Notifs {
                 t("c_IFTAR") + " " + chipTime(ev.at - now)
             )
             b.setLargeIcon(countdownIcon(t("c_IFTAR"), ev.at - now, (now - f0).toFloat() / (ev.at - f0).toFloat().coerceAtLeast(1f), 0xFFFFB38A.toInt()))
+            textIcon(ctx, b, t("c_IFTAR") + " " + chipTime(ev.at - now))
             if (Prefs.bigNotif) bigView(ctx, b, t("w_x_in", t("c_IFTAR")), ev.at - now) else bigOff(ctx)
             return b.build()
         }
@@ -448,6 +449,7 @@ object Notifs {
         if (cur != null && cur.kind.prayer && !prayed) b.addAction(prayedAction(ctx, cur.at))
         b.setLargeIcon(countdownIcon(WidgetPainter.short(ev), ev.at - now, (now - start).toFloat() / (ev.at - start).toFloat().coerceAtLeast(1f), col))
         // Sperrbildschirm: große Zeit (eigenes Layout); entsperrt und im Always-on: dieser alte Zustand mit Pille
+        textIcon(ctx, b, chipText(ev, ev.at - now))
         if (Prefs.bigNotif) bigView(ctx, b, t("w_x_in", ev.title), ev.at - now) else bigOff(ctx)
         return b.build()
     }
@@ -579,6 +581,54 @@ object Notifs {
         val time = chip.substring(sp + 1)
         val room = max - 1 - time.length
         return if (room <= 0) time.take(max) else name.take(room) + " " + time
+    }
+
+    // ---------- Text-Symbol statt Pille ----------
+    private var font: android.graphics.Typeface? = null
+    private fun font(ctx: Context): android.graphics.Typeface {
+        font?.let { return it }
+        val f = try {
+            android.graphics.Typeface.Builder(ctx.assets, "fonts/outfit.ttf").setFontVariationSettings("'wght' 600").build()
+        } catch (e: Throwable) { null } ?: android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+        font = f
+        return f
+    }
+
+    /**
+     * Statt der Pille: weißer Text direkt als Symbol in der Statusleiste („Asr“ über „12m“), kein Punkt, kein Hintergrund.
+     * Die Mitteilung wird dann nicht als Live-Update angefragt (sonst macht Android wieder eine Pille daraus).
+     */
+    fun textIcon(ctx: Context, b: Notification.Builder, chip: String) {
+        if (Prefs.pillStyle != 1) return
+        try {
+            val sp = chip.lastIndexOf(' ')
+            val l1 = if (sp > 0) chip.substring(0, sp).trim() else ""
+            val l2 = if (sp > 0) chip.substring(sp + 1) else chip
+            val s = 96
+            val bm = android.graphics.Bitmap.createBitmap(s, s, android.graphics.Bitmap.Config.ARGB_8888)
+            val c = android.graphics.Canvas(bm)
+            val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFFFFFFFF.toInt(); textAlign = android.graphics.Paint.Align.CENTER; typeface = font(ctx)
+            }
+            fun fit(txt: String, maxSize: Float): Float {
+                p.textSize = maxSize
+                val w = p.measureText(txt)
+                if (w > s - 4f) p.textSize = maxSize * (s - 4f) / w
+                return p.textSize
+            }
+            if (l1.isNotEmpty()) {
+                fit(l1, 44f)
+                c.drawText(l1, s / 2f, 42f, p)
+                fit(l2, 46f)
+                c.drawText(l2, s / 2f, 90f, p)
+            } else {
+                fit(l2, 56f)
+                c.drawText(l2, s / 2f, s / 2f - (p.descent() + p.ascent()) / 2f, p)
+            }
+            b.setSmallIcon(android.graphics.drawable.Icon.createWithBitmap(bm))
+            b.addExtras(Bundle().apply { putBoolean("android.requestPromotedOngoing", false) })
+        } catch (e: Throwable) {
+        }
     }
 
     fun setChip(b: Notification.Builder, chip0: String) {
