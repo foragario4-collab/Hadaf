@@ -150,4 +150,41 @@ object PillTest {
             done()
         }, 800L + 6 * 5000L)
     }
+
+    /** Zweiter Sicht-Test mit der ECHTEN Live-Mitteilung: Q1 normal gepostet, Q2 mit Nr. 50, Q3 nach Sperr-Layout, Q4 über den Dienst. */
+    fun visual2(ctx: Context, step: (String) -> Unit, done: () -> Unit) {
+        val app = ctx.applicationContext
+        val nm = app.getSystemService(NotificationManager::class.java) ?: return
+        val h = android.os.Handler(android.os.Looper.getMainLooper())
+        val a = Scheduler.currentLive(System.currentTimeMillis())
+        if (a?.ev == null) { step("keine Live-Anzeige aktiv"); done(); return }
+        try { app.stopService(android.content.Intent(app, LiveService::class.java)) } catch (e: Exception) { }
+        try { nm.cancel(Notifs.LIVE_ID) } catch (e: Exception) { }
+        fun real(tag: String): Notification {
+            val n = Notifs.buildLive(app, a.ev!!, a.start)
+            try { n.extras.putCharSequence("android.shortCriticalText", tag + " " + (n.extras.getCharSequence("android.shortCriticalText") ?: "")) } catch (e: Exception) { }
+            return n
+        }
+        val steps = listOf<Pair<String, () -> Unit>>(
+            "Q1 echt, normal gepostet" to { nm.notify(TEST_ID, real("Q1")) },
+            "Q2 echt, Nummer 50" to { nm.cancel(TEST_ID); nm.notify(Notifs.LIVE_ID, real("Q2")) },
+            "Q3 nach Sperr-Layout" to {
+                nm.cancel(Notifs.LIVE_ID)
+                val b = Notification.Builder(app, Notifs.CH_LIVE).setSmallIcon(R.drawable.ic_live_dot).setOngoing(true)
+                    .setContentTitle("Q3").setStyle(Notification.DecoratedCustomViewStyle())
+                    .setCustomContentView(android.widget.RemoteViews(app.packageName, R.layout.notif_live_big))
+                nm.notify(TEST_ID, b.build())
+                h.postDelayed({ nm.notify(TEST_ID, real("Q3")) }, 1200L)
+            },
+            "Q4 über den Dienst (wie immer)" to { nm.cancel(TEST_ID); Scheduler.showCurrentLive(app) }
+        )
+        for ((k, st) in steps.withIndex()) {
+            h.postDelayed({ try { st.second() } catch (e: Exception) { }; step(st.first) }, 800L + k * 6000L)
+        }
+        h.postDelayed({
+            try { nm.cancel(TEST_ID) } catch (e: Exception) { }
+            try { Scheduler.showCurrentLive(app) } catch (e: Exception) { }
+            done()
+        }, 800L + 4 * 6000L)
+    }
 }

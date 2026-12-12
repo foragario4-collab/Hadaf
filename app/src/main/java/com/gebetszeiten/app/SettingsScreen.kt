@@ -573,6 +573,14 @@ fun SettingsScreen(v: Int, onBack: () -> Unit = {}) {
                                 ButtonRow(if (pillBusy) "Test läuft …" else "Test starten", first = true) {
                                     if (!pillBusy) { pillBusy = true; PillTest.run(ctx) { pillReport = it; pillBusy = false } }
                                 }
+                                var visStep2 by remember { mutableStateOf("") }
+                                ButtonRow(if (visStep2.isNotEmpty()) "Läuft: $visStep2" else "Sicht-Test 2 (25 Sek.) – echte Mitteilung", first = false) {
+                                    if (visStep2.isEmpty()) {
+                                        visStep2 = "…"
+                                        PillTest.visual2(ctx, { visStep2 = it }) { visStep2 = "" }
+                                        try { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_HOME).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { }
+                                    }
+                                }
                                 var visStep by remember { mutableStateOf("") }
                                 ButtonRow(if (visStep.isNotEmpty()) "Läuft: $visStep – schau oben auf die Pille" else "Sicht-Test (30 Sek.) – Pille beobachten") {
                                     if (visStep.isEmpty()) {
