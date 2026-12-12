@@ -60,6 +60,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
@@ -268,6 +269,22 @@ fun MapScreen(v: Int) {
     var selected by remember { mutableStateOf<Mosque?>(null) }
     var status by remember { mutableStateOf<String?>(null) }
     var mapRef by remember { mutableStateOf<MapLibreMap?>(null) }
+    // Sichtbarer Kartenbereich: oben die Glas-Leisten, unten das Blatt (Höhe meldet das Blatt)
+    var mapHpx by remember { mutableFloatStateOf(0f) }
+    var coverPx by remember { mutableFloatStateOf(0f) }
+    /** Ort genau in die Mitte des SICHTBAREN Bereichs (zwischen Leisten oben und Liste unten). */
+    fun centerOn(lat0: Double, lng0: Double, zoom: Double? = null) {
+        val map = mapRef ?: return
+        val z = zoom ?: map.cameraPosition.zoom
+        val dn = density.density
+        val top = 128f * dn
+        val bottom = mapHpx - coverPx
+        val yC = if (mapHpx > 0f && bottom - top > 90f * dn) (top + bottom) / 2f else mapHpx / 2f
+        val dyDp = ((mapHpx / 2f - yC) / dn).toDouble()
+        val mpp = 40075016.686 * Math.cos(Math.toRadians(lat0)) / (512.0 * Math.pow(2.0, z))
+        val dLat = dyDp * mpp / 111320.0
+        map.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(lat0 - dLat, lng0), z), 450)
+    }
     var styleRef by remember { mutableStateOf<Style?>(null) }
     var viewRef by remember { mutableStateOf<MapView?>(null) }
     var permOk by remember { mutableStateOf(hasLocPermission(ctx)) }
@@ -451,7 +468,8 @@ fun MapScreen(v: Int) {
                 .background(p.card)
         ) {
             AndroidView(
-                modifier = Modifier.fillMaxSize().haze(state = mapHaze),
+                modifier = Modifier.fillMaxSize().haze(state = mapHaze)
+                    .onSizeChanged { mapHpx = it.height.toFloat() },
                 factory = { c ->
                     MapLibre.getInstance(c)
                     MapView(c, org.maplibre.android.maps.MapLibreMapOptions.createFromAttributes(c).textureMode(true)).apply {
@@ -493,9 +511,7 @@ fun MapScreen(v: Int) {
                                 val hit = map.queryRenderedFeatures(px, "mosques-layer", "mosque-sel-layer", "prayer-layer", "wudu-layer")
                                 val id = hit.firstOrNull()?.getStringProperty("id")
                                 selected = if (id != null) mosques.firstOrNull { it.id == id } ?: allPlaces(c).firstOrNull { it.id == id } else null
-                                selected?.let { m ->
-                                    map.animateCamera(CameraUpdateFactory.newLatLng(LatLng(m.lat, m.lng)))
-                                }
+                                selected?.let { m -> centerOn(m.lat, m.lng) }
                                 true
                             }
                         }
@@ -603,6 +619,9 @@ fun MapScreen(v: Int) {
                 }
             }
 
+            LaunchedEffect(coverPx, selected?.id) {
+                selected?.let { m -> centerOn(m.lat, m.lng) }
+            }
             val sel = selected
             if (pickMode) {
                 Box(
@@ -623,9 +642,10 @@ fun MapScreen(v: Int) {
             } else {
                 MosqueBottomSheet(
                     mosques = visible, selected = sel, lat = myLat, lng = myLng, now = now, status = status, gpsOff = !gpsOn,
+                    onCover = { coverPx = it },
                     onPick = { m ->
                         selected = m
-                        mapRef?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(m.lat, m.lng), 14.5))
+                        centerOn(m.lat, m.lng, 14.5)
                     },
                     onClose = { selected = null },
                     onEdit = { m -> editIq = m },
@@ -706,7 +726,7 @@ fun MapScreen(v: Int) {
                 showAdd = false
                 reloadList()
                 selected = mosques.firstOrNull { it.id == m.id }
-                mapRef?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(m.lat, m.lng), 15.0))
+                centerOn(m.lat, m.lng, 15.0)
             },
             onPickMap = {
                 showAdd = false
@@ -724,7 +744,7 @@ fun MapScreen(v: Int) {
             showManual = false
             reloadList()
             selected = mosques.firstOrNull { it.id == m.id }
-            mapRef?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(m.lat, m.lng), 15.0))
+            centerOn(m.lat, m.lng, 15.0)
         }
     }
     reportFor?.let { m ->

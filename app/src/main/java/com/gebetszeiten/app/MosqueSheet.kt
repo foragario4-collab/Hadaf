@@ -44,6 +44,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
@@ -152,7 +153,8 @@ fun BoxScope.MosqueBottomSheet(
     onHide: (Mosque) -> Unit = {},
     onReport: (Mosque) -> Unit = {},
     onReload: () -> Unit = {},
-    onMove: (Mosque) -> Unit = {}
+    onMove: (Mosque) -> Unit = {},
+    onCover: (Float) -> Unit = {}
 ) {
     val ctx = LocalContext.current
     val p = LocalPal.current
@@ -189,6 +191,16 @@ fun BoxScope.MosqueBottomSheet(
     var wantMid by remember { mutableStateOf(false) }
     val full = selected != null && !wantMid && h.value > (midPx + fullPx) / 2f
 
+    // Der Karte melden, wie viel unten verdeckt ist (erst wenn das Blatt zur Ruhe kommt)
+    LaunchedEffect(Unit) {
+        androidx.compose.runtime.snapshotFlow { if (h.isRunning) -1f else h.value + barPx }
+            .collectLatest { v ->
+                if (v >= 0f) {
+                    kotlinx.coroutines.delay(220)
+                    onCover(v)
+                }
+            }
+    }
     // Höhe der Liste, bevor eine Moschee geöffnet wurde – beim Schließen geht es genau dorthin zurück
     var listH by remember { mutableFloatStateOf(-1f) }
     var hadSel by remember { mutableStateOf(false) }
@@ -325,6 +337,12 @@ fun BoxScope.MosqueBottomSheet(
     }
     // Adressen (und fehlende Zeiten) für die nächsten Orte im Hintergrund nachladen
     val addrs = remember { androidx.compose.runtime.mutableStateMapOf<String, String>() }
+    LaunchedEffect(selected?.id) {
+        val m = selected ?: return@LaunchedEffect
+        if (Places.isPlace(m) || m.address.isNotBlank() || addrs.containsKey(m.id)) return@LaunchedEffect
+        val a = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { try { Mosques.lookupAddress(ctx, m) } catch (e: Exception) { null } }
+        if (!a.isNullOrBlank()) addrs[m.id] = a
+    }
     LaunchedEffect(mosques.size, (lat * 200).toInt(), (lng * 200).toInt()) {
         val near = mosques.filter { !Places.isPlace(it) }
             .sortedBy { Mosques.distance(lat, lng, it.lat, it.lng) }.take(15)
@@ -439,6 +457,8 @@ fun BoxScope.MosqueBottomSheet(
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Txt(NameFmt.name(selected.name), 19, FontWeight.Bold, maxLines = 1)
+                        val adrSel = if (Places.isPlace(selected)) "" else selected.address.ifBlank { addrs[selected.id].orEmpty() }
+                        if (adrSel.isNotBlank()) Txt(adrSel, 13, color = p.text.copy(alpha = 0.75f), maxLines = 1)
                         val d = Mosques.distance(lat, lng, selected.lat, selected.lng)
                         Txt(
                             listOf(
@@ -448,8 +468,7 @@ fun BoxScope.MosqueBottomSheet(
                                     Places.CAT_WUDU -> t("kind_wudu")
                                     else -> NameFmt.type(selected.name).ifBlank { t("cat_room") }
                                 },
-                                if (full && selected.address.isNotBlank() && !Places.isPlace(selected)) selected.address
-                                else Mosques.fmtDist(d)
+                                Mosques.fmtDist(d)
                             ).filter { it.isNotBlank() }.joinToString(" · "),
                             13, color = p.sub, maxLines = 1
                         )
