@@ -194,12 +194,10 @@ object Notifs {
             Kind.DHUHR -> if (ev.isJumuah) t("c_JUMUAH") else t("c_DHUHR")
             else -> ev.kind.short
         }
-        // Android zeigt in der Pille nur sehr kurzen Text (ca. 6 Zeichen) – sonst nur den Punkt.
-        // Darum nur die Zeit; das Gebet steht als Buchstabe im Symbol der Pille.
-        @Suppress("UNUSED_VARIABLE") val unused = name
-        if (Prefs.chipMode == 1) return Fmt.time(ev.at)
+        if (Prefs.chipMode == 1) return "$name ${Fmt.time(ev.at)}"
         val mins = ((msLeft + 59_999L) / 60_000L).coerceAtLeast(0)
-        return if (mins >= 60) "${mins / 60}:${"%02d".format(mins % 60)}" else "${mins}m"
+        val t = if (mins >= 60) "${mins / 60}:${"%02d".format(mins % 60)}" else "${mins}m"
+        return "$name $t"
     }
 
     // ---------- Live-Mitteilung (Android 16 ProgressStyle: Abschnitte, Punkte, wanderndes Symbol) ----------
@@ -407,22 +405,50 @@ object Notifs {
             .setWhen(ev.at)
             .setShowWhen(true)
             .setCategory(Notification.CATEGORY_PROGRESS)
-            // kein setTimeoutAfter: eine Mitteilung mit Ablaufzeit zeigt Android nicht als Live-Update (Pille).
-            // Der Dienst ersetzt sie ohnehin jede halbe Minute bzw. beendet sie selbst.
+            .setTimeoutAfter((ev.at - now + 60_000L).coerceAtLeast(60_000L))
             .setVisibility(Notification.VISIBILITY_PUBLIC)
-            .setColor(0xFF0B6E5F.toInt())
             .addExtras(extras)
-        // Ganz schlicht, wie gewünscht: nur „Asr in“ und daneben der laufende Timer (kein Balken, kein Zusatztext)
-        val name = if (iftar) t("c_IFTAR") else ev.title
-        val col = if (iftar) 0xFFE8875E.toInt() else if (night) 0xFF8F8BF0.toInt() else if (ev.kind == Kind.SUNRISE) 0xFFFFC94D.toInt() else 0xFF4FD6BC.toInt()
-        // Versuch für größere Schrift: die Restzeit steht selbst im Titel, doppelt so groß (wird alle 30 s erneuert)
-        b.setColor(col).setContentTitle(bigTitle(t("w_x_in", name), ev.at - now)).setShowWhen(false).setUsesChronometer(false)
-        // gleich aufgebaut wie die Radar-Mitteilung (die bei dir die Pille zeigt): mit kurzem Text und Textstil
-        val atTxt = t("w_at") + " " + Fmt.time(ev.at)
-        b.setContentText(atTxt).setStyle(Notification.BigTextStyle().bigText(atTxt))
-        setChip(b, if (iftar) chipTime(ev.at - now) else chipText(ev, ev.at - now))
-        pillIcon(b, if (iftar) "I" else WidgetPainter.short(ev))
-        if (Prefs.bigNotif) bigView(ctx, b, t("w_x_in", name), ev.at - now) else bigOff(ctx)
+        if (iftar) {
+            // Ramadan: von Suhur (Fajr) bis Iftar (Maghrib), Dhuhr und Asr als Punkte
+            val f0 = fajrToday!!.at
+            val mins = ((ev.at - f0) / 60_000L).toInt().coerceAtLeast(1)
+            val pts = chn.ch.filter { (it.kind == Kind.DHUHR || it.kind == Kind.ASR) && it.at in (f0 + 1)..(ev.at - 1) }
+                .map { Pt(((it.at - f0) / 60_000L).toInt(), 0xFFFFFFFF.toInt()) }
+            b.setColor(0xFFE8875E.toInt())
+                .setContentTitle(t("w_x_in", t("c_IFTAR")) + " " + WidgetPainter.cd(ev.at - now))
+                .setContentText(t("at_time", Fmt.time(ev.at)) + " · " + t("n_fast_day", rDay!!) + " · " + t("n_suhur_was", Fmt.time(f0)))
+            applyRich(
+                b, listOf(Seg(mins, 0xFFFFB38A.toInt())), pts, ((now - f0) / 60_000L).toInt(),
+                Ic.glyph("moon", 0xFFFFE6B8.toInt(), 0xFF2B2F6E.toInt()),
+                Ic.letter("S", 0xFF2A3260.toInt(), 0xFFFFFFFF.toInt()),
+                Ic.letter("I", 0xFFE8875E.toInt(), 0xFFFFFFFF.toInt()),
+                t("c_IFTAR") + " " + chipTime(ev.at - now)
+            )
+            b.setLargeIcon(countdownIcon(t("c_IFTAR"), ev.at - now, (now - f0).toFloat() / (ev.at - f0).toFloat().coerceAtLeast(1f), 0xFFFFB38A.toInt()))
+            if (Prefs.bigNotif) bigView(ctx, b, t("w_x_in", t("c_IFTAR")), ev.at - now) else bigOff(ctx)
+            return b.build()
+        }
+        val col = if (night) 0xFF8F8BF0.toInt() else if (ev.kind == Kind.SUNRISE) 0xFFFFC94D.toInt() else 0xFF4FD6BC.toInt()
+        val prayed = cur != null && Prefs.prayedAt == cur.at
+        val curTxt = cur?.let {
+            if (prayed) t("n_prayed_done", it.title) else t("w_since_at", it.title, Fmt.time(it.at))
+        }
+        val thenTxt = after?.let { t("n_then", it.title, Fmt.time(it.at)) }
+        // Groß und auf einen Blick (auch auf dem Always-on-Display): „Fajr in 2:02“, darunter die Uhrzeit
+        b.setColor(col)
+            .setContentTitle(t("w_x_in", ev.title) + " " + WidgetPainter.cd(ev.at - now))
+            .setContentText(listOfNotNull(t("at_time", Fmt.time(ev.at)), curTxt, thenTxt).joinToString(" · "))
+        val mins = ((ev.at - start) / 60_000L).toInt().coerceAtLeast(1)
+        applyRich(
+            b, listOf(Seg(mins, col)), emptyList(), ((now - start) / 60_000L).toInt(),
+            if (night) Ic.glyph("moon", 0xFFE8ECFF.toInt(), 0xFF2B2F6E.toInt()) else Ic.glyph("mosque", 0xFFE1F5EE.toInt(), 0xFF0B8F7A.toInt()),
+            cur?.let { letterFor(it) }, letterFor(ev),
+            chipText(ev, ev.at - now)
+        )
+        if (cur != null && cur.kind.prayer && !prayed) b.addAction(prayedAction(ctx, cur.at))
+        b.setLargeIcon(countdownIcon(WidgetPainter.short(ev), ev.at - now, (now - start).toFloat() / (ev.at - start).toFloat().coerceAtLeast(1f), col))
+        // Sperrbildschirm: große Zeit (eigenes Layout); entsperrt und im Always-on: dieser alte Zustand mit Pille
+        if (Prefs.bigNotif) bigView(ctx, b, t("w_x_in", ev.title), ev.at - now) else bigOff(ctx)
         return b.build()
     }
 
