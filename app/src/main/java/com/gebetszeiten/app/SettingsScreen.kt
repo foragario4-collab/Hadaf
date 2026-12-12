@@ -565,6 +565,26 @@ fun SettingsScreen(v: Int, onBack: () -> Unit = {}) {
                         }
                     }
                     "diag" -> {
+                        // ---------- Pillen-Test (Live-Updates oben) ----------
+                        if (android.os.Build.VERSION.SDK_INT >= 36) {
+                            var pillReport by remember { mutableStateOf("") }
+                            var pillBusy by remember { mutableStateOf(false) }
+                            Section("Pille oben – Test", footer = "Testet direkt an deinem Handy, welche Mitteilung Android als Live-Update mit Pille annimmt. Danach „Bericht kopieren“ und im Chat einfügen.") {
+                                ButtonRow(if (pillBusy) "Test läuft …" else "Test starten", first = true) {
+                                    if (!pillBusy) { pillBusy = true; PillTest.run(ctx) { pillReport = it; pillBusy = false } }
+                                }
+                                if (pillReport.isNotEmpty()) {
+                                    androidx.compose.material3.Text(pillReport, color = LocalPal.current.text, fontSize = 12.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp))
+                                    ButtonRow("Bericht kopieren") {
+                                        try {
+                                            val cb = ctx.getSystemService(android.content.ClipboardManager::class.java)
+                                            cb?.setPrimaryClip(android.content.ClipData.newPlainText("Hadaf Pille", pillReport))
+                                        } catch (e: Exception) { }
+                                    }
+                                }
+                            }
+                        }
                         // ---------- Diagnose ----------
                         Section(t("sec_diag"), footer = t("diag_footer")) {
                             val nm = ctx.getSystemService(android.app.NotificationManager::class.java)

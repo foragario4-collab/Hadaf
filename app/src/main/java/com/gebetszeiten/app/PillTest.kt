@@ -1,0 +1,105 @@
+package com.gebetszeiten.app
+
+import android.app.Notification
+import android.app.NotificationManager
+import android.content.Context
+import android.os.Build
+import android.os.Bundle
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.RelativeSizeSpan
+import android.text.style.StyleSpan
+
+/**
+ * Test direkt am Handy: warum zeigt Android die Pille oben (Live-Update) nicht?
+ * Postet kurz mehrere Probe-Mitteilungen und liest aus, welche Android als Live-Update annimmt.
+ */
+object PillTest {
+    private const val TEST_ID = 59
+    private const val FLAG_PROMOTED = 0x00040000
+
+    private fun flagsOf(nm: NotificationManager, id: Int): Int? =
+        try { nm.activeNotifications.firstOrNull { it.id == id }?.notification?.flags } catch (e: Exception) { null }
+
+    private fun describe(n: Notification?): String {
+        if (n == null) return "–"
+        val ex = n.extras
+        val style = ex.getString("android.template")?.substringAfterLast('$')?.substringAfterLast('.') ?: "keiner"
+        val parts = mutableListOf<String>()
+        parts += if ((n.flags and FLAG_PROMOTED) != 0) "PILLE JA" else "PILLE NEIN"
+        parts += "flags=0x" + Integer.toHexString(n.flags)
+        parts += "Kanal=" + (n.channelId ?: "?")
+        parts += "Stil=$style"
+        if (n.contentView != null || n.bigContentView != null) parts += "eigenes Layout"
+        if (ex.getBoolean("android.requestPromotedOngoing", false)) parts += "angefragt" else parts += "NICHT angefragt"
+        if (n.timeoutAfter > 0) parts += "Ablauf"
+        if (n.group != null) parts += "Gruppe=" + n.group
+        parts += "Kat=" + (n.category ?: "-")
+        val crit = ex.getCharSequence("android.shortCriticalText")
+        parts += "Pillentext=" + (crit ?: "-")
+        return parts.joinToString(" · ")
+    }
+
+    /** Läuft im Hintergrund; [done] bekommt den Bericht (Haupt-Thread). */
+    fun run(ctx: Context, done: (String) -> Unit) {
+        val app = ctx.applicationContext
+        Thread {
+            val sb = StringBuilder()
+            val nm = app.getSystemService(NotificationManager::class.java)
+            sb.append("Android ").append(Build.VERSION.RELEASE).append(" (SDK ").append(Build.VERSION.SDK_INT).append(")\n")
+            val allowed = try { NotificationManager::class.java.getMethod("canPostPromotedNotifications").invoke(nm) } catch (e: Throwable) { "?" }
+            sb.append("Live-Updates erlaubt: ").append(allowed).append('\n')
+            try {
+                val ch = nm.getNotificationChannel(Notifs.CH_LIVE)
+                sb.append("Kanal live: Wichtigkeit ").append(ch?.importance).append('\n')
+            } catch (e: Exception) { }
+            sb.append("Radar an: ").append(Prefs.radar).append(" · Große Zeit: ").append(Prefs.bigNotif).append('\n')
+            sb.append("\nLAUFENDE MITTEILUNGEN\n")
+            try {
+                for (s in nm.activeNotifications) sb.append("#").append(s.id).append(": ").append(describe(s.notification)).append('\n')
+            } catch (e: Exception) { sb.append("Fehler: ").append(e.message).append('\n') }
+
+            sb.append("\nPROBEN\n")
+            data class V(val name: String, val crit: Boolean, val span: Int, val color: Boolean, val cat: Boolean, val big: Boolean, val text: Boolean, val chrono: Boolean)
+            val vs = listOf(
+                V("1 nur Titel", false, 0, false, false, false, false, false),
+                V("2 + Pillentext", true, 0, false, false, false, false, false),
+                V("3 + fett", true, 1, false, false, false, false, false),
+                V("4 + große Schrift", true, 2, false, false, false, false, false),
+                V("5 + Farbe+Kategorie", true, 0, true, true, false, false, false),
+                V("6 + Text+Textstil", true, 0, true, true, true, true, false),
+                V("7 + Countdown-Uhr", true, 0, true, true, true, true, true)
+            )
+            for (v in vs) {
+                try {
+                    val title: CharSequence = when (v.span) {
+                        1 -> SpannableString("Test 1:23").apply { setSpan(StyleSpan(android.graphics.Typeface.BOLD), 5, 9, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
+                        2 -> SpannableString("Test 1:23").apply { setSpan(RelativeSizeSpan(2f), 5, 9, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
+                        else -> "Test 1:23"
+                    }
+                    val b = Notification.Builder(app, Notifs.CH_LIVE)
+                        .setSmallIcon(R.drawable.ic_live_dot)
+                        .setContentTitle(title)
+                        .setOngoing(true)
+                        .setOnlyAlertOnce(true)
+                        .addExtras(Bundle().apply { putBoolean("android.requestPromotedOngoing", true) })
+                    if (v.color) b.setColor(0xFF0B6E5F.toInt())
+                    if (v.cat) b.setCategory(Notification.CATEGORY_PROGRESS)
+                    if (v.text) b.setContentText("um 12:00")
+                    if (v.big) b.setStyle(Notification.BigTextStyle().bigText("um 12:00"))
+                    if (v.chrono) b.setUsesChronometer(true).setChronometerCountDown(true).setWhen(System.currentTimeMillis() + 83_000L).setShowWhen(true)
+                    if (v.crit) Notifs.setChip(b, "1:23")
+                    nm.notify(TEST_ID, b.build())
+                    Thread.sleep(900)
+                    val f = flagsOf(nm, TEST_ID)
+                    sb.append(v.name).append(": ").append(if (f == null) "nicht gepostet" else if ((f and FLAG_PROMOTED) != 0) "PILLE JA" else "PILLE NEIN").append('\n')
+                } catch (e: Throwable) {
+                    sb.append(v.name).append(": Fehler ").append(e.javaClass.simpleName).append('\n')
+                }
+            }
+            try { nm.cancel(TEST_ID) } catch (e: Exception) { }
+            val r = sb.toString()
+            android.os.Handler(android.os.Looper.getMainLooper()).post { done(r) }
+        }.start()
+    }
+}
