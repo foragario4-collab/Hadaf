@@ -41,12 +41,38 @@ object Updater {
 
     private val main = Handler(Looper.getMainLooper())
 
+    /**
+     * Ohne GitHub-API (die erlaubt nur 60 Abfragen pro Stunde je Internet-Adresse – im Handynetz teilen sich
+     * viele eine Adresse, dann kommt „keine Verbindung“): die Seite „neueste Version“ leitet auf den Namen
+     * der Version weiter, z. B. v6.26-build-122. Die APK liegt immer unter …/download/<Name>/Gebetszeiten.apk.
+     */
+    private fun checkViaWeb(): Release? {
+        var conn: HttpURLConnection? = null
+        return try {
+            conn = URL("https://github.com/$REPO/releases/latest").openConnection() as HttpURLConnection
+            conn.instanceFollowRedirects = false
+            conn.connectTimeout = 12_000
+            conn.readTimeout = 15_000
+            conn.setRequestProperty("User-Agent", "Hadaf-Gebetszeiten")
+            val code = conn.responseCode
+            val loc = conn.getHeaderField("Location") ?: return null
+            if (code !in 300..399) return null
+            val tag = loc.substringAfterLast("/tag/", "").substringBefore('?').trim()
+            val build = tag.substringAfter("build-", "").toIntOrNull() ?: return null
+            Release(build, "https://github.com/$REPO/releases/download/$tag/Gebetszeiten.apk", 0L)
+        } catch (e: Exception) {
+            null
+        } finally {
+            try { conn?.disconnect() } catch (e: Exception) { }
+        }
+    }
+
     /** Neueste Version abfragen; Ergebnis kommt im Haupt-Thread zurück. */
     fun check(done: (Release?, String?) -> Unit) {
         Thread {
-            var rel: Release? = null
+            var rel: Release? = checkViaWeb()
             var err: String? = null
-            try {
+            if (rel == null) try {
                 val conn = URL("https://api.github.com/repos/$REPO/releases/latest").openConnection() as HttpURLConnection
                 conn.connectTimeout = 12_000
                 conn.readTimeout = 15_000
@@ -78,6 +104,7 @@ object Updater {
             } catch (e: Exception) {
                 err = t("update_error")
             }
+            if (rel != null) err = null
             latest = rel ?: latest
             lastError = err
             main.post { done(rel, err) }
