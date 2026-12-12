@@ -177,7 +177,7 @@ object Notifs {
                 try {
                     Notification.Builder::class.java.methods
                         .firstOrNull { it.name == "setShortCriticalText" }
-                        ?.invoke(b, chip)
+                        ?.invoke(b, fitChip(chip))
                 } catch (e: Throwable) {
                 }
                 return
@@ -248,7 +248,7 @@ object Notifs {
                 psCls.getMethod("setProgress", Int::class.javaPrimitiveType).invoke(ps, p)
                 b.setStyle(ps as Notification.Style)
                 try {
-                    Notification.Builder::class.java.methods.firstOrNull { it.name == "setShortCriticalText" }?.invoke(b, chip)
+                    Notification.Builder::class.java.methods.firstOrNull { it.name == "setShortCriticalText" }?.invoke(b, fitChip(chip))
                 } catch (e: Throwable) {
                 }
                 return
@@ -567,8 +567,23 @@ object Notifs {
         }
     }
 
-    fun setChip(b: Notification.Builder, chip: String) {
+    /**
+     * Android zeigt in der Pille höchstens ca. 7 Zeichen – ist der Text länger, kommt nur der Punkt
+     * (am Handy getestet: „P6 4:10“ geht, „Dhuhr 4:10“ nicht). Darum den Namen passend kürzen:
+     * „Asr 12m“, „Dh 4:10“, „Fajr 9m“.
+     */
+    fun fitChip(chip: String, max: Int = 7): String {
+        val sp = chip.lastIndexOf(' ')
+        if (chip.length <= max || sp <= 0) return chip.take(max)
+        val name = chip.substring(0, sp).trim()
+        val time = chip.substring(sp + 1)
+        val room = max - 1 - time.length
+        return if (room <= 0) time.take(max) else name.take(room) + " " + time
+    }
+
+    fun setChip(b: Notification.Builder, chip0: String) {
         if (Build.VERSION.SDK_INT < 36) return
+        val chip = fitChip(chip0)
         try {
             Notification.Builder::class.java.methods.firstOrNull { it.name == "setShortCriticalText" }?.invoke(b, chip)
         } catch (e: Throwable) {
