@@ -102,4 +102,52 @@ object PillTest {
             android.os.Handler(android.os.Looper.getMainLooper()).post { done(r) }
         }.start()
     }
+
+    /**
+     * Sicht-Test: die normale Live-Anzeige kurz weg, dann 6 Proben je 5 Sekunden.
+     * In der Pille steht „P1 …“ bis „P6 …“ – der Nutzer sagt, welche Nummern mit Text erschienen.
+     */
+    fun visual(ctx: Context, step: (String) -> Unit, done: () -> Unit) {
+        val app = ctx.applicationContext
+        val nm = app.getSystemService(NotificationManager::class.java) ?: return
+        val h = android.os.Handler(android.os.Looper.getMainLooper())
+        try { app.stopService(android.content.Intent(app, LiveService::class.java)) } catch (e: Exception) { }
+        try { nm.cancel(Notifs.LIVE_ID) } catch (e: Exception) { }
+        val names = listOf(
+            "P1 einfach", "P2 + Ablaufzeit", "P3 wie Radar", "P4 Balken (alt)", "P5 Balken + Ablaufzeit", "P6 alt komplett"
+        )
+        fun build(k: Int): Notification {
+            val now = System.currentTimeMillis()
+            val b = Notification.Builder(app, Notifs.CH_LIVE)
+                .setSmallIcon(R.drawable.ic_live_dot)
+                .setContentTitle(names[k] + " – Pille ansehen")
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .addExtras(Bundle().apply { putBoolean("android.requestPromotedOngoing", true) })
+            if (k == 1 || k == 4 || k == 5) b.setTimeoutAfter(10 * 60_000L)
+            if (k >= 2) {
+                b.setColor(0xFF0B6E5F.toInt()).setCategory(Notification.CATEGORY_PROGRESS)
+                    .setUsesChronometer(true).setChronometerCountDown(true).setWhen(now + 250_000L).setShowWhen(true)
+                    .setVisibility(Notification.VISIBILITY_PUBLIC)
+            }
+            if (k == 2) b.setContentText("um 12:00").setStyle(Notification.BigTextStyle().bigText("um 12:00"))
+            if (k >= 3) {
+                b.setContentText("um 12:00")
+                Notifs.applyRich(b, listOf(Notifs.Seg(60, 0xFF4FD6BC.toInt())), emptyList(), 20, null, null, null, "P${k + 1} 4:10")
+            } else Notifs.setChip(b, "P${k + 1} 4:10")
+            if (k == 5) b.setLargeIcon(Notifs.countdownIcon("D", 250_000L, 0.3f, 0xFF4FD6BC.toInt()))
+            return b.build()
+        }
+        for (k in 0 until 6) {
+            h.postDelayed({
+                try { nm.notify(TEST_ID, build(k)) } catch (e: Exception) { }
+                step(names[k])
+            }, 800L + k * 5000L)
+        }
+        h.postDelayed({
+            try { nm.cancel(TEST_ID) } catch (e: Exception) { }
+            try { Scheduler.showCurrentLive(app) } catch (e: Exception) { }
+            done()
+        }, 800L + 6 * 5000L)
+    }
 }

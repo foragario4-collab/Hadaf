@@ -573,6 +573,15 @@ fun SettingsScreen(v: Int, onBack: () -> Unit = {}) {
                                 ButtonRow(if (pillBusy) "Test läuft …" else "Test starten", first = true) {
                                     if (!pillBusy) { pillBusy = true; PillTest.run(ctx) { pillReport = it; pillBusy = false } }
                                 }
+                                var visStep by remember { mutableStateOf("") }
+                                ButtonRow(if (visStep.isNotEmpty()) "Läuft: $visStep – schau oben auf die Pille" else "Sicht-Test (30 Sek.) – Pille beobachten") {
+                                    if (visStep.isEmpty()) {
+                                        visStep = "…"
+                                        PillTest.visual(ctx, { visStep = it }) { visStep = "" }
+                                        // App verlassen, damit die Pille sichtbar ist (in Hadaf selbst blendet Android sie aus)
+                                        try { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_HOME).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { }
+                                    }
+                                }
                                 if (pillReport.isNotEmpty()) {
                                     androidx.compose.material3.Text(pillReport, color = LocalPal.current.text, fontSize = 12.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
                                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp))
