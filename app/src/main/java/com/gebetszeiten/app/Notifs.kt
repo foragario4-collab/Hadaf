@@ -588,7 +588,7 @@ object Notifs {
     private fun font(ctx: Context): android.graphics.Typeface {
         font?.let { return it }
         val f = try {
-            android.graphics.Typeface.Builder(ctx.assets, "fonts/outfit.ttf").setFontVariationSettings("'wght' 600").build()
+            android.graphics.Typeface.Builder(ctx.assets, "fonts/outfit.ttf").setFontVariationSettings("'wght' 700").build()
         } catch (e: Throwable) { null } ?: android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
         font = f
         return f
@@ -599,31 +599,34 @@ object Notifs {
      * Die Mitteilung wird dann nicht als Live-Update angefragt (sonst macht Android wieder eine Pille daraus).
      */
     fun textIcon(ctx: Context, b: Notification.Builder, chip: String) {
-        if (Prefs.pillStyle != 1) return
+        if (Prefs.pillStyle == 0) return
         try {
             val sp = chip.lastIndexOf(' ')
-            val l1 = if (sp > 0) chip.substring(0, sp).trim() else ""
-            val l2 = if (sp > 0) chip.substring(sp + 1) else chip
+            val name = if (sp > 0) chip.substring(0, sp).trim() else ""
+            val time = if (sp > 0) chip.substring(sp + 1) else chip
+            // 2 = nur die Zeit, so groß wie möglich; 1 = Name über Zeit
+            val lines = if (Prefs.pillStyle == 2 || name.isEmpty()) listOf(time) else listOf(name, time)
             val s = 96
             val bm = android.graphics.Bitmap.createBitmap(s, s, android.graphics.Bitmap.Config.ARGB_8888)
             val c = android.graphics.Canvas(bm)
             val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                color = 0xFFFFFFFF.toInt(); textAlign = android.graphics.Paint.Align.CENTER; typeface = font(ctx)
+                color = 0xFFFFFFFF.toInt(); typeface = font(ctx)
             }
-            fun fit(txt: String, maxSize: Float): Float {
-                p.textSize = maxSize
-                val w = p.measureText(txt)
-                if (w > s - 4f) p.textSize = maxSize * (s - 4f) / w
-                return p.textSize
-            }
-            if (l1.isNotEmpty()) {
-                fit(l1, 44f)
-                c.drawText(l1, s / 2f, 42f, p)
-                fit(l2, 46f)
-                c.drawText(l2, s / 2f, 90f, p)
-            } else {
-                fit(l2, 56f)
-                c.drawText(l2, s / 2f, s / 2f - (p.descent() + p.ascent()) / 2f, p)
+            val r = android.graphics.Rect()
+            val gap = 6f
+            val boxH = (s - gap * (lines.size - 1)) / lines.size
+            var y = 0f
+            for (ln in lines) {
+                // so groß, dass die Zeile die ganze Breite bzw. ihre Höhe genau ausfüllt
+                p.textSize = 100f
+                p.getTextBounds(ln, 0, ln.length, r)
+                val k = minOf(s / r.width().toFloat().coerceAtLeast(1f), boxH / r.height().toFloat().coerceAtLeast(1f))
+                p.textSize = 100f * k
+                p.getTextBounds(ln, 0, ln.length, r)
+                val x = (s - r.width()) / 2f - r.left
+                val by = y + (boxH - r.height()) / 2f - r.top
+                c.drawText(ln, x, by, p)
+                y += boxH + gap
             }
             b.setSmallIcon(android.graphics.drawable.Icon.createWithBitmap(bm))
             b.addExtras(Bundle().apply { putBoolean("android.requestPromotedOngoing", false) })
