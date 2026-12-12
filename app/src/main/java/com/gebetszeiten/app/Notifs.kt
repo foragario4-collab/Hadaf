@@ -194,10 +194,12 @@ object Notifs {
             Kind.DHUHR -> if (ev.isJumuah) t("c_JUMUAH") else t("c_DHUHR")
             else -> ev.kind.short
         }
-        if (Prefs.chipMode == 1) return "$name ${Fmt.time(ev.at)}"
+        // Android zeigt in der Pille nur sehr kurzen Text (ca. 6 Zeichen) – sonst nur den Punkt.
+        // Darum nur die Zeit; das Gebet steht als Buchstabe im Symbol der Pille.
+        @Suppress("UNUSED_VARIABLE") val unused = name
+        if (Prefs.chipMode == 1) return Fmt.time(ev.at)
         val mins = ((msLeft + 59_999L) / 60_000L).coerceAtLeast(0)
-        val t = if (mins >= 60) "${mins / 60}:${"%02d".format(mins % 60)}" else "${mins}m"
-        return "$name $t"
+        return if (mins >= 60) "${mins / 60}:${"%02d".format(mins % 60)}" else "${mins}m"
     }
 
     // ---------- Live-Mitteilung (Android 16 ProgressStyle: Abschnitte, Punkte, wanderndes Symbol) ----------
@@ -418,7 +420,8 @@ object Notifs {
         // gleich aufgebaut wie die Radar-Mitteilung (die bei dir die Pille zeigt): mit kurzem Text und Textstil
         val atTxt = t("w_at") + " " + Fmt.time(ev.at)
         b.setContentText(atTxt).setStyle(Notification.BigTextStyle().bigText(atTxt))
-        setChip(b, if (iftar) t("c_IFTAR") + " " + chipTime(ev.at - now) else chipText(ev, ev.at - now))
+        setChip(b, if (iftar) chipTime(ev.at - now) else chipText(ev, ev.at - now))
+        pillIcon(b, if (iftar) "I" else WidgetPainter.short(ev))
         if (Prefs.bigNotif) bigView(ctx, b, t("w_x_in", name), ev.at - now) else bigOff(ctx)
         return b.build()
     }
@@ -518,6 +521,24 @@ object Notifs {
 
     fun bigOff(ctx: Context) {
         try { ctx.getSystemService(NotificationManager::class.java)?.cancel(BIG_ID) } catch (e: Exception) { }
+    }
+
+    /** Symbol in der Pille: Anfangsbuchstabe des Gebets (F, S, D, A, M, I), weiß auf durchsichtig. */
+    fun pillIcon(b: Notification.Builder, ch: String) {
+        if (Build.VERSION.SDK_INT < 36) return
+        try {
+            val s = 96
+            val bm = android.graphics.Bitmap.createBitmap(s, s, android.graphics.Bitmap.Config.ARGB_8888)
+            val c = android.graphics.Canvas(bm)
+            val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFFFFFFFF.toInt(); textSize = s * 0.86f; textAlign = android.graphics.Paint.Align.CENTER
+                typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, 800, false)
+            }
+            val y = s / 2f - (p.descent() + p.ascent()) / 2f
+            c.drawText(ch.take(1).uppercase(), s / 2f, y, p)
+            b.setSmallIcon(android.graphics.drawable.Icon.createWithBitmap(bm))
+        } catch (e: Throwable) {
+        }
     }
 
     fun setChip(b: Notification.Builder, chip: String) {
