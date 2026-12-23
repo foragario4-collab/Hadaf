@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -277,7 +278,7 @@ internal fun PrayerSheet(e: Ev, now: Long, nextAt: Long?, onClose: () -> Unit, o
                 // Wecker (öffnet seine Einstellungen im selben Blatt)
                 if (e.kind.prayer) {
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(p.bg)) {
-                        SheetRow(GLYPH_ALARM, Color(0xFFF2A33A), t("wk"), Wecker.summary(e.kind, now / 60_000L * 60_000L), chevron = true) {
+                        SheetRow(GLYPH_ALARM, Color(0xFFF2A33A), t("wk"), Wecker.summary(e.kind, now), chevron = true, sub = Wecker.startText(e.kind, now)) {
                             stopAll()
                             wecker = true
                         }
@@ -472,16 +473,20 @@ private fun RowIcon(glyph: String, c: Color) {
 
 /** Zeile im Blatt: Symbol, Bezeichnung, Wert, Pfeil (dreht sich beim Aufklappen). */
 @Composable
-private fun SheetRow(glyph: String, c: Color, label: String, value: String, chevron: Boolean, open: Boolean = false, onClick: () -> Unit) {
+private fun SheetRow(glyph: String, c: Color, label: String, value: String, chevron: Boolean, open: Boolean = false, sub: String = "", onClick: () -> Unit) {
     val p = LocalPal.current
     val rot by androidx.compose.animation.core.animateFloatAsState(if (open) 90f else 0f, label = "rowChev")
     Row(
-        Modifier.fillMaxWidth().height(52.dp).tap(scale = 0.99f, onClick = onClick).padding(horizontal = 14.dp),
+        Modifier.fillMaxWidth().height(if (sub.isEmpty()) 52.dp else 62.dp).tap(scale = 0.99f, onClick = onClick).padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         RowIcon(glyph, c)
         Spacer(Modifier.width(12.dp))
-        Txt(label, 15, FontWeight.Medium, maxLines = 1)
+        if (sub.isEmpty()) Txt(label, 15, FontWeight.Medium, maxLines = 1)
+        else Column(Modifier.widthIn(max = 150.dp)) {
+            Txt(label, 15, FontWeight.Medium, maxLines = 1)
+            Txt(sub, 13, color = p.sub, maxLines = 1)
+        }
         Spacer(Modifier.width(12.dp))
         Txt(value, 15, color = p.sub, modifier = Modifier.weight(1f), align = TextAlign.End, maxLines = 1)
         if (chevron) {

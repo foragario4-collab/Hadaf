@@ -67,7 +67,7 @@ internal fun WeckerList(open: (Kind) -> Unit) {
     Section("", footer = t("wk_foot")) {
         Wecker.KINDS.forEachIndexed { i, k ->
             RowBase(i == 0, { open(k) }) {
-                LabelCol(k.label, Wecker.summary(k, now))
+                LabelCol(k.label, listOf(Wecker.startText(k, now), Wecker.summary(k, now)).filter { it.isNotEmpty() }.joinToString(" · "))
                 IosSwitch(Prefs.weckerOn(k)) {
                     Prefs.setWeckerOn(k, it)
                     Wecker.changed(ctx)

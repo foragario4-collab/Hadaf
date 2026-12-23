@@ -128,6 +128,14 @@ object Wecker {
         return t("wk_from", Fmt.time(r.at)) + " · " + t("wk_every", Prefs.weckerStep(kind))
     }
 
+    /** Eingestellte Weckzeit in Worten: „50 Min vor Ende“, bei mehreren die früheste und „+1“. Leer, wenn aus. */
+    fun startText(kind: Kind, now: Long): String {
+        if (!Prefs.weckerOn(kind)) return ""
+        val l = Prefs.weckerStarts(kind)
+        val first = window(kind, now)?.let { (ev, end) -> l.minByOrNull { startAt(ev, end, it) } } ?: l.first()
+        return startLabel(first) + (if (l.size > 1) " +${l.size - 1}" else "")
+    }
+
     // ---------- Planen ----------
 
     private fun ringIntent(ctx: Context, code: Int, i: Intent) = PendingIntent.getBroadcast(
