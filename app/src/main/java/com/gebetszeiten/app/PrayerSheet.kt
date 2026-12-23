@@ -30,6 +30,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -66,6 +68,7 @@ private object Pg {
     const val PLAY = "M7 4l13 8-13 8z"
     const val STOP = "M6 6h12v12H6z"
     const val NEXT = "M9 5l7 7-7 7"
+    const val PREV = "M15 5l-7 7 7 7"
     const val CHECK = "M5 12l5 5 9-10"
     const val MINUS = "M6 12h12"
     const val PLUS = "M12 6v12M6 12h12"
@@ -119,6 +122,8 @@ internal fun PrayerSheet(e: Ev, now: Long, nextAt: Long?, onClose: () -> Unit, o
     }
     var openTone by remember { mutableStateOf(false) }
     var openRem by remember { mutableStateOf(false) }
+    // zeigt im selben Blatt die Wecker-Einstellungen dieses Gebets
+    var wecker by remember(e.kind) { mutableStateOf(false) }
     var playing by remember { mutableStateOf(false) }
     var player by remember { mutableStateOf<MediaPlayer?>(null) }
 
@@ -160,7 +165,7 @@ internal fun PrayerSheet(e: Ev, now: Long, nextAt: Long?, onClose: () -> Unit, o
     val maxMode = if (e.kind.prayer) 2 else 1
 
     // liegt über der ganzen App (SheetHost) – deckt Statusleiste und Tab-Leiste mit ab
-    androidx.activity.compose.BackHandler { close() }
+    androidx.activity.compose.BackHandler { if (wecker) wecker = false else close() }
     run {
         Box(Modifier.fillMaxSize()) {
             Box(
@@ -194,6 +199,31 @@ internal fun PrayerSheet(e: Ev, now: Long, nextAt: Long?, onClose: () -> Unit, o
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Box(Modifier.align(Alignment.CenterHorizontally).size(38.dp, 5.dp).clip(RoundedCornerShape(3.dp)).background(p.line))
+
+                if (wecker) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier.size(32.dp).clip(CircleShape).background(p.fill).tap(scale = 0.88f) { wecker = false },
+                            contentAlignment = Alignment.Center
+                        ) { GlyphIcon(if (Prefs.lang.rtl) Pg.NEXT else Pg.PREV, p.text, 14.dp) }
+                        Txt(
+                            t("wk") + " · " + e.kind.label, 18, FontWeight.Bold, maxLines = 1, align = TextAlign.Center,
+                            modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
+                        )
+                        Box(
+                            Modifier.size(32.dp).clip(CircleShape).background(p.fill).tap(scale = 0.88f) { close() },
+                            contentAlignment = Alignment.Center
+                        ) { GlyphIcon(Glyph.CLOSE, p.sub, 13.dp) }
+                    }
+                    val maxH = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.72f).dp
+                    Column(Modifier.fillMaxWidth().heightIn(max = maxH).verticalScroll(rememberScrollState())) {
+                        // Karten heben sich vom Blatt ab
+                        androidx.compose.runtime.CompositionLocalProvider(LocalPal provides p.copy(card = p.bg, bg = p.card)) {
+                            WeckerEditor(e.kind)
+                        }
+                    }
+                    return@Column
+                }
 
                 // Kopf
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -240,6 +270,16 @@ internal fun PrayerSheet(e: Ev, now: Long, nextAt: Long?, onClose: () -> Unit, o
                                 Spacer(Modifier.height(7.dp))
                                 Txt(label, 13, FontWeight.SemiBold, if (on) p.text else p.sub, maxLines = 1, align = TextAlign.Center)
                             }
+                        }
+                    }
+                }
+
+                // Wecker (öffnet seine Einstellungen im selben Blatt)
+                if (e.kind.prayer) {
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(p.bg)) {
+                        SheetRow(GLYPH_ALARM, Color(0xFFF2A33A), t("wk"), Wecker.summary(e.kind, now / 60_000L * 60_000L), chevron = true) {
+                            stopAll()
+                            wecker = true
                         }
                     }
                 }

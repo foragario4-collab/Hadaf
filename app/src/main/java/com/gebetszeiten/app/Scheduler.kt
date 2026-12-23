@@ -92,6 +92,7 @@ object Scheduler {
     }
 
     fun schedule(ctx: Context) {
+        Wecker.schedule(ctx)
         val now = System.currentTimeMillis()
         val next = actions(now).firstOrNull { it.at > now + 1000 } ?: return
         val am = ctx.getSystemService(AlarmManager::class.java) ?: return

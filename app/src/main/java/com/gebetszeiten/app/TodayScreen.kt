@@ -413,6 +413,11 @@ private fun GlassPrayerRow(e: Ev, first: Boolean, isNext: Boolean, past: Boolean
                         style = androidx.compose.ui.text.TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
                     )
                 }
+                // kleiner Wecker, wenn für dieses Gebet einer gestellt ist
+                if (e.kind.prayer && Prefs.weckerOn(e.kind)) {
+                    Spacer(Modifier.width(8.dp))
+                    GlyphIcon(GLYPH_ALARM, Color.White.copy(alpha = 0.8f * alpha), 14.dp)
+                }
             }
             Spacer(Modifier.width(10.dp))
             androidx.compose.material3.Text(

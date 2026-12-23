@@ -153,6 +153,41 @@ object Prefs {
 
     /** Erinnerung, die für dieses Gebet wirklich gilt. Die allgemeine Erinnerung gilt nur für die 5 Gebete. */
     fun reminderFor(k: Kind): Int = reminderOwn(k).let { if (it >= 0) it else if (k.prayer) reminder else 0 }
+
+    // ---------- Gebetswecker (je Gebet) ----------
+    fun weckerOn(k: Kind): Boolean = sp.getBoolean("wk_on_${k.name}", false)
+    fun setWeckerOn(k: Kind, v: Boolean) = edit { putBoolean("wk_on_${k.name}", v) }
+
+    /** Weckzeiten als „Bezug:Minuten“, z. B. „2:50,1:10“ */
+    fun weckerStarts(k: Kind): List<WeckStart> {
+        val l = (sp.getString("wk_list_${k.name}", null) ?: "").split(',').mapNotNull { e ->
+            val b = e.substringBefore(':').toIntOrNull()
+            val m = e.substringAfter(':', "").toIntOrNull()
+            if (b != null && b in 0..2 && m != null && m in 0..240) WeckStart(b, m) else null
+        }
+        return l.ifEmpty { listOf(WeckStart(2, if (k == Kind.FAJR) 50 else 30)) }
+    }
+    fun setWeckerStarts(k: Kind, l: List<WeckStart>) = edit { putString("wk_list_${k.name}", l.joinToString(",") { "${it.base}:${it.min}" }) }
+
+    fun weckerStep(k: Kind): Int = sp.getInt("wk_step_${k.name}", 10)
+    fun setWeckerStep(k: Kind, v: Int) = edit { putInt("wk_step_${k.name}", v) }
+    fun weckerTone(k: Kind): String {
+        val id = sp.getString("wk_tone_${k.name}", null) ?: "adhan"
+        return if (id == "adhan" && adhanUri == null && fajrAdhanUri == null) "alarm" else id
+    }
+    fun setWeckerTone(k: Kind, v: String) = edit { putString("wk_tone_${k.name}", v) }
+    fun weckerVib(k: Kind): Boolean = sp.getBoolean("wk_vib_${k.name}", true)
+    fun setWeckerVib(k: Kind, v: Boolean) = edit { putBoolean("wk_vib_${k.name}", v) }
+
+    /** Beginn des Gebets, für das zuletzt „Ich bin wach“ gedrückt wurde */
+    fun weckerDone(k: Kind): Long = sp.getLong("wk_done_${k.name}", 0L)
+    fun setWeckerDone(k: Kind, v: Long) = edit { putLong("wk_done_${k.name}", v) }
+
+    /** Zuletzt geläutete Weckzeit */
+    var weckerLast: Long
+        get() = sp.getLong("wk_last", 0L)
+        set(v) = edit { putLong("wk_last", v) }
+
     var live: Boolean
         get() = sp.getBoolean("live", true)
         set(v) = edit { putBoolean("live", v) }

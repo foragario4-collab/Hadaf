@@ -159,7 +159,7 @@ object Updater {
     /** Neue Version gefunden: sofort Mitteilung, laden und installieren (still, wenn Android es erlaubt). */
     fun autoInstall(ctx: Context, done: () -> Unit) {
         val app = ctx.applicationContext
-        if (busy) { done(); return }
+        if (busy || Wecker.ringing != null) { done(); return }
         busy = true
         val end = { busy = false; done() }
         check { rel, _ ->

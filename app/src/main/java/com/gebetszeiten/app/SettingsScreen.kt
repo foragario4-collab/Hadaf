@@ -134,7 +134,7 @@ fun SettingsScreen(v: Int, onBack: () -> Unit = {}) {
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { player?.release() } }
 
     var page by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
-    androidx.activity.compose.BackHandler(enabled = page.isNotEmpty()) { page = "" }
+    androidx.activity.compose.BackHandler(enabled = page.isNotEmpty()) { page = parentPage(page) }
     // Ausgeblendete Orte alle wieder eingeblendet → zurück zur Übersicht
     if (page == "hidden" && Prefs.hiddenIds.isEmpty()) androidx.compose.runtime.LaunchedEffect(Unit) { page = "" }
     val dir = if (Prefs.lang.rtl) -1 else 1
@@ -142,7 +142,8 @@ fun SettingsScreen(v: Int, onBack: () -> Unit = {}) {
     androidx.compose.animation.AnimatedContent(
         targetState = page,
         transitionSpec = {
-            val fwd = targetState.isNotEmpty()
+            // Übersicht → Seite → Gebet beim Wecker: vorwärts bzw. zurück gleiten
+            val fwd = targetState.isNotEmpty() && !(initialState.startsWith("wk_") && targetState == "wecker")
             val inSpec = androidx.compose.animation.core.tween<androidx.compose.ui.unit.IntOffset>(320, easing = androidx.compose.animation.core.FastOutSlowInEasing)
             (androidx.compose.animation.slideInHorizontally(inSpec) { w -> if (fwd) w * dir else -w / 3 * dir } +
                 androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220)))
@@ -156,7 +157,7 @@ fun SettingsScreen(v: Int, onBack: () -> Unit = {}) {
         if (pg.isEmpty()) {
             Overview(onBack = onBack, updNewer = Updater.isNewer(updRel)) { page = it }
         } else {
-            SubPage(pageTitle(pg), onBack = { page = "" }) {
+            SubPage(pageTitle(pg), onBack = { page = parentPage(pg) }) {
                 when (pg) {
                     "loc" -> {
                         // ---------- Sprache ----------
@@ -292,6 +293,8 @@ fun SettingsScreen(v: Int, onBack: () -> Unit = {}) {
                             }
                         }
                     }
+                    "wecker" -> WeckerList { page = "wk_" + it.name }
+                    in Wecker.KINDS.map { "wk_" + it.name } -> WeckerEditor(Kind.valueOf(pg.removePrefix("wk_")))
                     "sound" -> {
                         Section(t("sec_tone"), footer = t("tone_footer")) {
                             Notifs.TONES.forEachIndexed { i, id ->
@@ -819,7 +822,12 @@ private object Sg {
     const val BACK_RTL = "M9 5l7 7-7 7"
 }
 
+/** Wohin „Zurück“ führt: vom Wecker eines Gebets zur Wecker-Liste, sonst zur Übersicht. */
+private fun parentPage(pg: String): String = if (pg.startsWith("wk_")) "wecker" else ""
+
 private fun pageTitle(pg: String): String = when (pg) {
+    "wecker" -> t("wk")
+    in Wecker.KINDS.map { "wk_" + it.name } -> t("wk") + " · " + Kind.valueOf(pg.removePrefix("wk_")).label
     "loc" -> t("sec_location")
     "calc" -> t("sec_calc")
     "night" -> t("sec_night")
@@ -952,6 +960,9 @@ private fun Overview(onBack: () -> Unit, updNewer: Boolean, open: (String) -> Un
             val remText = t("reminder_before") + " " + (if (Prefs.reminder == 0) t("mode_off") else t("min_short", Prefs.reminder))
             Section(t("sec_notif")) {
                 NavRow(Sg.BELL, Color(0xFFFF3B30), t("st_prayers"), listOfNotNull(modeText, remText).joinToString(" · "), true) { open("prayers") }
+                val wk = Wecker.KINDS.filter { Prefs.weckerOn(it) }
+                NavRow(GLYPH_ALARM, Color(0xFFF2A33A), t("wk"),
+                    if (wk.isEmpty()) t("mode_off") else wk.joinToString(" · ") { it.label }, false) { open("wecker") }
                 NavRow(Sg.SPEAKER, Color(0xFFFF9500), t("st_sound"),
                     t("tone_${Prefs.tone}") + " · " + (Prefs.adhanName ?: t("none_chosen")), false) { open("sound") }
                 NavRow(Sg.LIVE, Color(0xFF34C759), t("sec_live"),
