@@ -282,6 +282,30 @@ internal fun PrayerSheet(e: Ev, now: Long, nextAt: Long?, onClose: () -> Unit, o
                             stopAll()
                             wecker = true
                         }
+                        // läuft die Gebetszeit gerade: als gebetet abhaken, dann läutet der Wecker nicht mehr
+                        Wecker.running(e.kind, now)?.let { ev ->
+                            Box(Modifier.fillMaxWidth().padding(start = 54.dp).height(0.7.dp).background(p.sep))
+                            val done = Wecker.isPrayed(ev)
+                            Row(
+                                Modifier.fillMaxWidth().height(62.dp).padding(horizontal = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF34C759).copy(alpha = 0.18f)),
+                                    contentAlignment = Alignment.Center
+                                ) { GlyphIcon(GLYPH_CHECK, Color(0xFF34C759), 17.dp) }
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Txt(t("prayed"), 15, FontWeight.Medium, maxLines = 1)
+                                    if (Prefs.weckerOn(e.kind)) Txt(t(if (done) "prayed_off" else "prayed_sub"), 13, color = p.sub, maxLines = 1)
+                                }
+                                Spacer(Modifier.width(8.dp))
+                                IosSwitch(done) {
+                                    Wecker.setPrayed(ctx, ev, it)
+                                    Scheduler.showCurrentLive(ctx)
+                                }
+                            }
+                        }
                     }
                 }
 

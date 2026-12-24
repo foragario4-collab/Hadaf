@@ -183,6 +183,10 @@ object Prefs {
     fun weckerDone(k: Kind): Long = sp.getLong("wk_done_${k.name}", 0L)
     fun setWeckerDone(k: Kind, v: Long) = edit { putLong("wk_done_${k.name}", v) }
 
+    /** Beginn des Gebets, das zuletzt als gebetet abgehakt wurde */
+    fun prayedOf(k: Kind): Long = sp.getLong("prayed_${k.name}", 0L)
+    fun setPrayedOf(k: Kind, v: Long) = edit { putLong("prayed_${k.name}", v) }
+
     /** Zuletzt geläutete Weckzeit */
     var weckerLast: Long
         get() = sp.getLong("wk_last", 0L)

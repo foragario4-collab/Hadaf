@@ -111,6 +111,31 @@ object Wecker {
         }.firstOrNull { it.second.at > now && !done(it.first) }
     }
 
+    /** Gebet dieser Art, dessen Zeit gerade läuft (auch wenn schon gebetet), sonst null. */
+    fun running(kind: Kind, now: Long): Ev? {
+        if (kind !in KINDS) return null
+        val evs = Times.around(now)
+        return evs.lastOrNull { it.kind == kind && it.at <= now }?.takeIf { ev ->
+            (evs.firstOrNull { it.kind == endKind(kind) && it.at > ev.at }?.at ?: 0L) > now
+        }
+    }
+
+    fun isPrayed(ev: Ev): Boolean = Math.abs(Prefs.prayedOf(ev.kind) - ev.at) < 6 * 3600_000L
+
+    /** „Gebetet“: der Wecker dieses Gebets läutet heute nicht mehr; [on] = false macht es rückgängig. */
+    fun setPrayed(ctx: Context, ev: Ev, on: Boolean) {
+        Prefs.prayedAt = if (on) ev.at else 0L
+        Prefs.setPrayedOf(ev.kind, Prefs.prayedAt)
+        if (on) {
+            // läutet gerade ein anderes Gebet, bleibt es an
+            if (ringing == null || ringing?.ev?.kind == ev.kind) awake(ctx, ev.kind, ev.at, false)
+            else Prefs.setWeckerDone(ev.kind, ev.at)
+        } else {
+            Prefs.setWeckerDone(ev.kind, 0L)
+            changed(ctx)
+        }
+    }
+
     fun dayLabel(at: Long, now: Long): String = when (Times.today(at)) {
         Times.today(now) -> t("today_title")
         Times.today(now).plusDays(1) -> t("tomorrow")

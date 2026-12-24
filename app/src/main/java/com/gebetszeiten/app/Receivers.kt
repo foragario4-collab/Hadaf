@@ -19,7 +19,11 @@ class AlarmReceiver : BroadcastReceiver() {
                 intent.getStringExtra("text") ?: ""
             )
             Notifs.ACTION_PRAYED -> {
-                Prefs.prayedAt = intent.getLongExtra("at", 0L)
+                val at = intent.getLongExtra("at", 0L)
+                Prefs.prayedAt = at
+                // Gebetet → auch der Wecker dieses Gebets läutet nicht mehr
+                Times.around(System.currentTimeMillis()).firstOrNull { it.at == at && it.kind in Wecker.KINDS }
+                    ?.let { Wecker.setPrayed(ctx, it, true) }
                 // Mitteilung sofort neu zeichnen
                 if (Prefs.radar) RadarService.start(ctx) else LiveService.start(ctx)
             }

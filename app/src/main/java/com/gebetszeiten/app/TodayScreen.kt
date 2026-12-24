@@ -414,7 +414,12 @@ private fun GlassPrayerRow(e: Ev, first: Boolean, isNext: Boolean, past: Boolean
                     )
                 }
                 // kleiner Wecker, wenn für dieses Gebet einer gestellt ist
-                if (e.kind.prayer && Prefs.weckerOn(e.kind)) {
+                // gebetet: grüner Haken statt Wecker
+                val prayedNow = e.kind.prayer && past && Wecker.isPrayed(e)
+                if (prayedNow) {
+                    Spacer(Modifier.width(8.dp))
+                    GlyphIcon(GLYPH_CHECK, Color(0xFF5BE584), 16.dp)
+                } else if (e.kind.prayer && Prefs.weckerOn(e.kind)) {
                     Spacer(Modifier.width(8.dp))
                     GlyphIcon(GLYPH_ALARM, Color.White.copy(alpha = 0.8f * alpha), 14.dp)
                 }

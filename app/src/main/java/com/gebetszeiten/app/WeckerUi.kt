@@ -67,6 +67,8 @@ import kotlinx.coroutines.delay
 internal const val GLYPH_ALARM =
     "M12 6.5a7 7 0 1 0 0 14a7 7 0 1 0 0-14zM12 10v3.8l2.4 1.6M3.8 6.6L7 3.9M20.2 6.6L17 3.9"
 
+internal const val GLYPH_CHECK = "M5 12.5l4.5 4.5L19 7.5"
+
 private val MIN_PRESETS = listOf(5, 10, 15, 20, 30, 40, 50, 60, 90)
 private val STEP_PRESETS = listOf(5, 10, 15, 20, 30)
 
