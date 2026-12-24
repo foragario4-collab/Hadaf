@@ -284,7 +284,7 @@ internal fun PrayerSheet(e: Ev, now: Long, nextAt: Long?, onClose: () -> Unit, o
                         }
                         // läuft die Gebetszeit gerade: als gebetet abhaken, dann läutet der Wecker nicht mehr
                         Wecker.running(e.kind, now)?.let { ev ->
-                            Box(Modifier.fillMaxWidth().padding(start = 54.dp).height(0.7.dp).background(p.sep))
+                            Sep()
                             val done = Wecker.isPrayed(ev)
                             Row(
                                 Modifier.fillMaxWidth().height(62.dp).padding(horizontal = 14.dp),
