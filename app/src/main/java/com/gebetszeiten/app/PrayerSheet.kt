@@ -283,9 +283,9 @@ internal fun PrayerSheet(e: Ev, now: Long, nextAt: Long?, onClose: () -> Unit, o
                             wecker = true
                         }
                         // läuft die Gebetszeit gerade: als gebetet abhaken, dann läutet der Wecker nicht mehr
-                        Wecker.running(e.kind, now)?.let { ev ->
+                        Wecker.running(e.kind, now).let { ev ->
                             Sep()
-                            val done = Wecker.isPrayed(ev)
+                            val done = ev != null && Wecker.isPrayed(ev)
                             Row(
                                 Modifier.fillMaxWidth().height(62.dp).padding(horizontal = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically
@@ -297,10 +297,12 @@ internal fun PrayerSheet(e: Ev, now: Long, nextAt: Long?, onClose: () -> Unit, o
                                 Spacer(Modifier.width(12.dp))
                                 Column(Modifier.weight(1f)) {
                                     Txt(t("prayed"), 15, FontWeight.Medium, maxLines = 1)
-                                    if (Prefs.weckerOn(e.kind)) Txt(t(if (done) "prayed_off" else "prayed_sub"), 13, color = p.sub, maxLines = 1)
+                                    if (ev == null) Txt(t("prayed_from", Fmt.time(nextAt ?: e.at)), 13, color = p.sub, maxLines = 1)
+                                    else if (Prefs.weckerOn(e.kind)) Txt(t(if (done) "prayed_off" else "prayed_sub"), 13, color = p.sub, maxLines = 1)
                                 }
                                 Spacer(Modifier.width(8.dp))
-                                IosSwitch(done) {
+                                // vor dem Beginn gibt es noch nichts abzuhaken
+                                if (ev != null) IosSwitch(done) {
                                     Wecker.setPrayed(ctx, ev, it)
                                     Scheduler.showCurrentLive(ctx)
                                 }

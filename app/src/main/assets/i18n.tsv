@@ -677,3 +677,4 @@ wk_hold	3 Sekunden halten	Hold for 3 seconds	3 saniye basılı tut	Drži 3 sekun
 prayed	Gebetet	Prayed	Kıldım	Klanjao	Klanjao	U fala	Prié	Помолился	Помолился	已礼拜	صليت
 prayed_sub	Schaltet den Wecker heute aus	Turns today’s alarm off	Bugünkü alarmı kapatır	Isključuje današnji budilnik	Isključuje današnji budilnik	Fik alarmin e sotëm	Coupe le réveil du jour	Отключит будильник на сегодня	Отключит будильник на сегодня	关闭今天的闹钟	يوقف منبه اليوم
 prayed_off	Wecker läutet heute nicht mehr	Alarm won’t ring today	Alarm bugün çalmayacak	Budilnik danas više ne zvoni	Budilnik danas više ne zvoni	Alarmi nuk bie më sot	Le réveil ne sonnera plus	Будильник сегодня не зазвонит	Будильник сегодня не зазвонит	今天不再响铃	لن يرن المنبه اليوم
+prayed_from	Abhaken geht ab {0}	Available from {0}	{0} itibarıyla işaretlenir	Moguće od {0}	Moguće od {0}	E mundur nga {0}	Possible dès {0}	Доступно с {0}	Доступно с {0}	{0} 起可标记	متاح من {0}

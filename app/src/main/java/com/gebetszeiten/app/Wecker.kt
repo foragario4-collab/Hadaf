@@ -111,13 +111,16 @@ object Wecker {
         }.firstOrNull { it.second.at > now && !done(it.first) }
     }
 
-    /** Gebet dieser Art, dessen Zeit gerade läuft (auch wenn schon gebetet), sonst null. */
+    /**
+     * Gebet dieser Art, das man jetzt abhaken kann: ab seinem Beginn bis zum Ende des Tages
+     * (Isha auch nach Mitternacht, bis Fajr beginnt). Vorher null.
+     */
     fun running(kind: Kind, now: Long): Ev? {
         if (kind !in KINDS) return null
         val evs = Times.around(now)
-        return evs.lastOrNull { it.kind == kind && it.at <= now }?.takeIf { ev ->
-            (evs.firstOrNull { it.kind == endKind(kind) && it.at > ev.at }?.at ?: 0L) > now
-        }
+        val ev = evs.lastOrNull { it.kind == kind && it.at <= now } ?: return null
+        val fajr = evs.firstOrNull { it.kind == Kind.FAJR && it.at > ev.at }?.at ?: 0L
+        return ev.takeIf { fajr > now }
     }
 
     fun isPrayed(ev: Ev): Boolean = Math.abs(Prefs.prayedOf(ev.kind) - ev.at) < 6 * 3600_000L
