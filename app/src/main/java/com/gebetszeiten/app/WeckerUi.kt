@@ -50,6 +50,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 
 /** Wecker-Symbol (Raster 24×24). */
@@ -111,7 +122,6 @@ internal fun WeckerEditor(kind: Kind) {
     var openStart by remember(kind) { mutableIntStateOf(-1) }
     var openStep by remember(kind) { mutableStateOf(false) }
     var openTone by remember(kind) { mutableStateOf(false) }
-    var tested by remember(kind) { mutableStateOf(false) }
     var player by remember { mutableStateOf<MediaPlayer?>(null) }
     DisposableEffect(Unit) { onDispose { player?.release() } }
 
@@ -213,11 +223,10 @@ internal fun WeckerEditor(kind: Kind) {
     }
 
     WeckerHints(ctx)
-    Section("", footer = if (tested) t("wk_test_sub") else null) {
+    Section("") {
         ButtonRow(t("wk_test"), first = true) {
             player?.release()
             player = null
-            tested = true
             Wecker.test(ctx, kind)
         }
     }
@@ -289,18 +298,80 @@ class WeckerActivity : ComponentActivity() {
             statusBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         )
-        if (Wecker.ringing == null) {
+        load(intent)
+        if (Wecker.ringing == null && waiting == null) {
             finish()
             return
         }
         setContent {
             val dir = if (Prefs.lang.rtl) LayoutDirection.Rtl else LayoutDirection.Ltr
             CompositionLocalProvider(LocalPal provides DarkPal, LocalLayoutDirection provides dir) {
-                val r = Wecker.ringing
-                LaunchedEffect(r == null) { if (r == null) finish() }
-                if (r != null) RingScreen(r, { Wecker.snooze(this) }, { Wecker.awake(this, r.ev.kind, r.ev.at, r.test) })
+                val ring = Wecker.ringing
+                val r = ring ?: waiting
+                // läutet es, während der Zwischen-Bildschirm offen ist, gilt danach nur noch das Läuten
+                LaunchedEffect(ring == null, waiting) {
+                    if (ring != null) waiting = null else if (waiting == null) finish()
+                }
+                if (r != null) RingScreen(
+                    r,
+                    onSnooze = { if (ring != null) Wecker.snooze(this) else waiting = null },
+                    onAwake = {
+                        waiting = null
+                        Wecker.awake(this, r.ev.kind, r.ev.at, r.test)
+                    }
+                )
                 else Box(Modifier.fillMaxSize().background(Color(0xFF0B0E16)))
             }
+        }
+    }
+
+    /** Zwischen zwei Läut-Zeiten geöffnet (aus der Mitteilung nach dem Schlummern). */
+    private var waiting by mutableStateOf<WeckRing?>(null)
+
+    private fun load(i: Intent?) {
+        if (i?.action != "wait") return
+        val now = System.currentTimeMillis()
+        val k = Kind.entries.firstOrNull { it.name == i.getStringExtra("kind") } ?: return
+        val at = i.getLongExtra("at", 0L)
+        val n = Wecker.rings(k, now).firstOrNull { it.at > now && Math.abs(it.ev.at - at) < 6 * 3600_000L } ?: return
+        waiting = WeckRing(now, n.ev, n.end, n.at)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        load(intent)
+    }
+}
+
+/** „Ich bin wach“: muss 3 Sekunden gehalten werden, damit man ihn im Halbschlaf nicht erwischt. */
+@Composable
+private fun HoldButton(onDone: () -> Unit) {
+    val fill = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
+    val done by rememberUpdatedState(onDone)
+    Box(
+        Modifier.widthIn(max = 460.dp).fillMaxWidth(0.8f).height(62.dp).clip(RoundedCornerShape(31.dp)).background(Color(0xFF1B2030))
+            .pointerInput(Unit) {
+                detectTapGestures(onPress = {
+                    val run = scope.launch {
+                        fill.animateTo(1f, tween(3000, easing = LinearEasing))
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        done()
+                    }
+                    tryAwaitRelease()
+                    if (fill.value < 1f) {
+                        run.cancel()
+                        scope.launch { fill.animateTo(0f, tween(200)) }
+                    }
+                })
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Box(Modifier.align(Alignment.CenterStart).fillMaxHeight().fillMaxWidth(fill.value).background(Color(0xFF3A4560)))
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Txt(t("wk_awake"), 16, FontWeight.SemiBold, Color(0xFFC9D0DC), maxLines = 1)
+            Txt(t("wk_hold"), 13, color = Color(0xFF8A93A6), maxLines = 1)
         }
     }
 }
@@ -350,6 +421,9 @@ private fun RingScreen(r: WeckRing, onSnooze: () -> Unit, onAwake: () -> Unit) {
             Txt(WidgetPainter.cd((target.at - now).coerceAtLeast(0L)), 40, FontWeight.Medium, Color.White, maxLines = 1)
             Txt(target.title + " " + Fmt.time(target.at), 15, color = sub, maxLines = 1)
         }
+        // „Ich bin wach“ liegt weg vom Daumen und muss gehalten werden; unten nur das große Schlummern
+        Spacer(Modifier.weight(1f))
+        HoldButton(onAwake)
         Spacer(Modifier.weight(1f))
         if (r.next != null) {
             Column(
@@ -363,12 +437,6 @@ private fun RingScreen(r: WeckRing, onSnooze: () -> Unit, onAwake: () -> Unit) {
         } else {
             Txt(t("wk_last"), 15, color = Color(0xFFF2A33A), align = TextAlign.Center)
         }
-        Spacer(Modifier.height(14.dp))
-        Box(
-            Modifier.widthIn(max = 460.dp).fillMaxWidth().height(64.dp).clip(RoundedCornerShape(32.dp)).background(Color(0xFF2A3042))
-                .tap(scale = 0.97f, onClick = onAwake),
-            contentAlignment = Alignment.Center
-        ) { Txt(t("wk_awake"), 20, FontWeight.SemiBold, Color.White, maxLines = 1) }
         Spacer(Modifier.height(16.dp))
         Txt(tomorrow?.let { t("wk_tom", Fmt.time(it.at)) } ?: "", 14, color = sub, align = TextAlign.Center, maxLines = 1)
         Spacer(Modifier.height(20.dp))

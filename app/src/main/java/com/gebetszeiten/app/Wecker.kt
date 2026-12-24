@@ -43,7 +43,6 @@ object Wecker {
 
     const val ACTION_RING = "com.gebetszeiten.app.WECKER_RING"
     const val ACTION_SNOOZE = "com.gebetszeiten.app.WECKER_SNOOZE"
-    const val ACTION_AWAKE = "com.gebetszeiten.app.WECKER_AWAKE"
     const val CHANNEL = "wecker"
     const val RING_ID = 61
     const val WAIT_ID = 62
@@ -170,23 +169,18 @@ object Wecker {
         schedule(ctx)
     }
 
-    /** Probe: läutet in 10 Sekunden, damit man das Handy vorher sperren kann. */
+    /** Probe: läutet sofort und öffnet gleich den Weckbildschirm. */
     fun test(ctx: Context, kind: Kind) {
-        val i = Intent(ctx, AlarmReceiver::class.java).setAction(ACTION_RING).putExtra("test", kind.name)
-        setClock(ctx, System.currentTimeMillis() + 10_000L, ringIntent(ctx, 21, i))
+        val now = System.currentTimeMillis()
+        val (ev, end) = window(kind, now) ?: return
+        WeckerService.start(ctx, WeckRing(now, ev, end, now + Prefs.weckerStep(kind) * 60_000L, test = true))
+        try { ctx.startActivity(Intent(ctx, WeckerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { }
     }
 
     // ---------- Läuten ----------
 
-    fun onRing(ctx: Context, intent: Intent) {
+    fun onRing(ctx: Context) {
         val now = System.currentTimeMillis()
-        val testKind = intent.getStringExtra("test")
-        if (testKind != null) {
-            val k = Kind.entries.firstOrNull { it.name == testKind } ?: return
-            val (ev, end) = window(k, now) ?: return
-            WeckerService.start(ctx, WeckRing(now, ev, end, now + Prefs.weckerStep(k) * 60_000L, test = true))
-            return
-        }
         val r = all(now).lastOrNull { it.at <= now + 2_000L && it.at > now - 5 * 60_000L && it.at > Prefs.weckerLast }
         if (r != null) {
             Prefs.weckerLast = r.at
@@ -208,7 +202,7 @@ object Wecker {
             .setContentIntent(Notifs.openApp(ctx))
             .setOnlyAlertOnce(true)
             .setTimeoutAfter((r.next - System.currentTimeMillis()).coerceAtLeast(1_000L))
-            .addAction(Notification.Action.Builder(null, t("wk_awake"), awakeIntent(ctx, r)).build())
+            .addAction(Notification.Action.Builder(null, t("wk_awake"), waitScreen(ctx, r)).build())
             .build()
         ctx.getSystemService(NotificationManager::class.java)?.notify(WAIT_ID, n)
     }
@@ -230,10 +224,12 @@ object Wecker {
     fun snoozeIntent(ctx: Context): PendingIntent =
         ringIntent(ctx, 22, Intent(ctx, AlarmReceiver::class.java).setAction(ACTION_SNOOZE))
 
-    fun awakeIntent(ctx: Context, r: WeckRing): PendingIntent = ringIntent(
-        ctx, 23,
-        Intent(ctx, AlarmReceiver::class.java).setAction(ACTION_AWAKE)
-            .putExtra("kind", r.ev.kind.name).putExtra("at", r.ev.at).putExtra("test", r.test)
+    /** Weckbildschirm zwischen zwei Läut-Zeiten: „Ich bin wach“ geht auch hier nur mit Gedrückthalten. */
+    private fun waitScreen(ctx: Context, r: WeckRing): PendingIntent = PendingIntent.getActivity(
+        ctx, 25,
+        Intent(ctx, WeckerActivity::class.java).setAction("wait").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            .putExtra("kind", r.ev.kind.name).putExtra("at", r.ev.at),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
 
     /** Töne zur Auswahl: Adhan (falls gewählt), Wecker-Ton des Handys, eingebaute Töne. */
@@ -308,7 +304,10 @@ class WeckerService : Service() {
                 .setFullScreenIntent(open, true)
             if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
             if (r.next != null) b.addAction(Notification.Action.Builder(null, t("wk_snooze"), Wecker.snoozeIntent(ctx)).build())
-            b.addAction(Notification.Action.Builder(null, t("wk_awake"), Wecker.awakeIntent(ctx, r)).build())
+            // öffnet nur den Weckbildschirm: beenden geht erst dort auf dem Weckbildschirm mit Gedrückthalten
+            b.addAction(Notification.Action.Builder(null, t("wk_awake"), open).build())
+            // Probe: der Weckbildschirm ist schon offen, kein Banner darüber
+            if (r.test) b.setGroup("wecker_test").setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)
             return b.build()
         }
     }

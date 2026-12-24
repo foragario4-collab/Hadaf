@@ -11,12 +11,8 @@ class AlarmReceiver : BroadcastReceiver() {
         Notifs.channels(ctx)
         when (intent.action) {
             Scheduler.ACTION_FIRE -> Scheduler.handle(ctx)
-            Wecker.ACTION_RING -> Wecker.onRing(ctx, intent)
+            Wecker.ACTION_RING -> Wecker.onRing(ctx)
             Wecker.ACTION_SNOOZE -> Wecker.snooze(ctx)
-            Wecker.ACTION_AWAKE -> Wecker.awake(
-                ctx, Kind.entries.firstOrNull { it.name == intent.getStringExtra("kind") },
-                intent.getLongExtra("at", 0L), intent.getBooleanExtra("test", false)
-            )
             Notifs.ACTION_MOSQUE -> Notifs.mosqueReminder(
                 ctx,
                 intent.getStringExtra("title") ?: t("prayer"),
