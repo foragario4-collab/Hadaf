@@ -307,7 +307,7 @@ class WeckerActivity : ComponentActivity() {
         }
         setContent {
             val dir = if (Prefs.lang.rtl) LayoutDirection.Rtl else LayoutDirection.Ltr
-            CompositionLocalProvider(LocalPal provides DarkPal, LocalLayoutDirection provides dir) {
+            androidx.compose.material3.MaterialTheme(colorScheme = materialScheme(DarkPal), typography = AppType) { CompositionLocalProvider(LocalPal provides DarkPal, LocalLayoutDirection provides dir) {
                 val ring = Wecker.ringing
                 val r = ring ?: waiting
                 // läutet es, während der Zwischen-Bildschirm offen ist, gilt danach nur noch das Läuten
@@ -323,7 +323,7 @@ class WeckerActivity : ComponentActivity() {
                     }
                 )
                 else Box(Modifier.fillMaxSize().background(Color(0xFF0B0E16)))
-            }
+            } }
         }
     }
 
@@ -403,6 +403,7 @@ private fun RingScreen(r: WeckRing, onSnooze: () -> Unit, onAwake: () -> Unit) {
         androidx.compose.material3.Text(
             Fmt.time(now), color = Color.White, maxLines = 1, softWrap = false,
             style = TextStyle(
+                fontFamily = GSans,
                 fontSize = if (Prefs.use24) 92.sp else 64.sp, fontWeight = FontWeight.Medium,
                 letterSpacing = (-2).sp, fontFeatureSettings = "tnum"
             )

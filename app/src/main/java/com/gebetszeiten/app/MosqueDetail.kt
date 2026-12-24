@@ -580,7 +580,7 @@ private fun LinkEditor(m: Mosque, link: String, busy: Boolean, onChange: (String
                 if (link.isEmpty()) Txt(t("link_hint"), 14, color = p.sub, maxLines = 1)
                 BasicTextField(
                     value = link, onValueChange = onChange, singleLine = true,
-                    textStyle = TextStyle(color = p.text, fontSize = 14.sp), cursorBrush = SolidColor(BLUE),
+                    textStyle = TextStyle(fontFamily = GSans, color = p.text, fontSize = 14.sp), cursorBrush = SolidColor(BLUE),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = androidx.compose.ui.text.input.ImeAction.Go),
                     keyboardActions = androidx.compose.foundation.text.KeyboardActions(onGo = { load() }),
                     modifier = Modifier.fillMaxWidth()

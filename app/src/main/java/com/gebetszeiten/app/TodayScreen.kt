@@ -160,7 +160,7 @@ fun TodayScreen(v: Int, onSettings: () -> Unit = {}, onOpenMap: () -> Unit = {})
                         if (fit < 2) fit += 1
                     } else if (fit > 0) {
                         // so viel Platz braucht die nächstgrößere Stufe zusätzlich (Zeilen + Countdown + Kopf)
-                        val need = with(dens) { (if (fit == 2) rowsN * 5 + 20 else rowsN * 8 + 46).dp.toPx() + 24.dp.toPx() }
+                        val need = with(dens) { (if (fit == 2) rowsN * 8 + 34 else rowsN * 10 + 50).dp.toPx() + 24.dp.toPx() }
                         if (gapA + gapB > need) fit -= 1
                     }
                 }
@@ -168,46 +168,17 @@ fun TodayScreen(v: Int, onSettings: () -> Unit = {}, onOpenMap: () -> Unit = {})
                 val tiny = fit >= 2
                 Column(Modifier.fillMaxSize().onGloballyPositioned { c -> boxBottom = (c.positionInRoot().y + c.size.height).toInt() }) {
                     // Kopf: alles mittig – Ort, Wetter und Datum in einer Glas-Kapsel mit Pfeilen für die Tage
-                    val ts = { size: Int, w: FontWeight -> androidx.compose.ui.text.TextStyle(fontSize = size.sp, fontWeight = w, shadow = shadow) }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        // links: zurück zu heute (nur wenn ein anderer Tag gezeigt wird), sonst gleich breiter Platzhalter
-                        Box(Modifier.size(38.dp), contentAlignment = Alignment.Center) {
-                            if (!isToday) SkyIconButton(Glyph.RESET, fg) { offset = 0 }
-                        }
-                        Row(
-                            Modifier.weight(1f).padding(horizontal = 8.dp),
-                            horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            GlyphIcon(Glyph.PIN, fg, 15.dp)
-                            Spacer(Modifier.width(5.dp))
-                            androidx.compose.material3.Text(
-                                Prefs.place, color = fg, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                style = ts(17, FontWeight.SemiBold).copy(letterSpacing = (-0.1).sp)
-                            )
+                    val ts = { size: Int, w: FontWeight -> androidx.compose.ui.text.TextStyle(fontFamily = GSans, fontSize = size.sp, fontWeight = w, shadow = shadow) }
+                    // Variante B: Ort | Symbol Temperatur Wetter – alles in einer Zeile, rechts die Einstellungen
+                    Row(Modifier.fillMaxWidth().heightIn(min = 42.dp), verticalAlignment = Alignment.CenterVertically) {
+                        HeadLine(Prefs.place, wx, sky.st.night, fg, ts, Modifier.weight(1f))
+                        Spacer(Modifier.width(8.dp))
+                        // anderer Tag gewählt: zurück zu heute
+                        if (!isToday) {
+                            SkyIconButton(Glyph.RESET, fg) { offset = 0 }
+                            Spacer(Modifier.width(8.dp))
                         }
                         SkyIconButton("M4 7h10M18 7h2M4 17h4M12 17h8M16 5a2 2 0 1 0 0 4a2 2 0 1 0 0-4zM10 15a2 2 0 1 0 0 4a2 2 0 1 0 0-4z", fg, onClick = onSettings)
-                    }
-                    if (wx != null) {
-                        // Wetter groß und ruhig wie bei Apple Wetter: Symbol · Temperatur · Beschreibung
-                        Row(
-                            Modifier.fillMaxWidth().padding(top = if (small) 2.dp else 6.dp),
-                            horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            GlyphIcon(wxGlyph(wx, sky.st.night), fg, if (small) 26.dp else 30.dp)
-                            wx.temp?.let {
-                                Spacer(Modifier.width(10.dp))
-                                androidx.compose.material3.Text(
-                                    "$it°", color = fg, maxLines = 1,
-                                    style = ts(if (small) 30 else 34, FontWeight.Light).copy(letterSpacing = (-1).sp, fontFeatureSettings = "tnum")
-                                )
-                            }
-                            Spacer(Modifier.width(10.dp))
-                            androidx.compose.material3.Text(
-                                wx.label(), color = fg, maxLines = 1,
-                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                style = ts(17, FontWeight.SemiBold)
-                            )
-                        }
                     }
                     // Datum in einer breiten Kapsel – große, gut lesbare Schrift
                     Box(Modifier.fillMaxWidth().padding(top = if (small) 8.dp else 14.dp), contentAlignment = Alignment.Center) {
@@ -223,13 +194,13 @@ fun TodayScreen(v: Int, onSettings: () -> Unit = {}, onOpenMap: () -> Unit = {})
                                 androidx.compose.material3.Text(
                                     DateText.headerMain(dayMs), color = Color.White, maxLines = 1,
                                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                    style = androidx.compose.ui.text.TextStyle(fontSize = if (small) 16.sp else 18.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.1).sp)
+                                    style = androidx.compose.ui.text.TextStyle(fontFamily = GSans, fontSize = if (small) 18.sp else 20.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.1).sp)
                                 )
                                 DateText.headerLine2(dayMs)?.let {
                                     androidx.compose.material3.Text(
                                         it, color = Color.White.copy(alpha = 0.82f), maxLines = 1,
                                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                        style = androidx.compose.ui.text.TextStyle(fontSize = if (small) 12.sp else 13.5.sp)
+                                        style = androidx.compose.ui.text.TextStyle(fontFamily = GSans, fontSize = if (small) 13.5.sp else 15.sp)
                                     )
                                 }
                             }
@@ -240,16 +211,16 @@ fun TodayScreen(v: Int, onSettings: () -> Unit = {}, onOpenMap: () -> Unit = {})
                     // Mitte: nächstes Gebet groß (heute) bzw. Titel des gewählten Tages
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                         if (isToday) {
-                            androidx.compose.material3.Text((if (next.kind.prayer) t("next_prayer_up") else t("next_up")).uppercase(), color = fg.copy(alpha = 0.9f), style = ts(13, FontWeight.SemiBold).copy(letterSpacing = 1.5.sp))
-                            androidx.compose.material3.Text(next.title, color = fg, style = ts(if (tiny) 28 else if (small) 32 else 40, FontWeight.Bold), maxLines = 1)
-                            androidx.compose.material3.Text(WidgetPainter.cd(next.at - now), color = fg, style = ts(if (tiny) 40 else if (small) 48 else 60, FontWeight.ExtraLight).copy(letterSpacing = (-2).sp), maxLines = 1)
-                            androidx.compose.material3.Text(if (next.day != today) t("hero_tomorrow", Fmt.time(next.at)) else t("at_time", Fmt.time(next.at)), color = fg.copy(alpha = 0.92f), style = ts(15, FontWeight.Normal))
-                            Spacer(Modifier.height(8.dp))
+                            androidx.compose.material3.Text(if (next.kind.prayer) t("next_prayer_up") else t("next_up"), color = fg.copy(alpha = 0.85f), style = ts(15, FontWeight.SemiBold))
+                            androidx.compose.material3.Text(next.title, color = fg, style = (if (tiny) 30 else if (small) 37 else 46).let { ts(it, FontWeight.SemiBold).copy(lineHeight = (it * 1.12f).sp) }, maxLines = 1)
+                            androidx.compose.material3.Text(WidgetPainter.cd(next.at - now), color = fg, style = (if (tiny) 46 else if (small) 58 else 76).let { ts(it, FontWeight.Normal).copy(letterSpacing = (-2).sp, lineHeight = (it * 1.06f).sp) }, maxLines = 1)
+                            androidx.compose.material3.Text(if (next.day != today) t("hero_tomorrow", Fmt.time(next.at)) else t("at_time", Fmt.time(next.at)), color = fg.copy(alpha = 0.92f), style = ts(if (small) 15 else 17, FontWeight.Normal))
+                            Spacer(Modifier.height(10.dp))
                             Box(Modifier.width(170.dp).height(5.dp).clip(RoundedCornerShape(3.dp)).background(fg.copy(alpha = 0.25f))) {
                                 Box(Modifier.fillMaxWidth(frac).height(5.dp).clip(RoundedCornerShape(3.dp)).background(fg))
                             }
                         } else {
-                            androidx.compose.material3.Text(title, color = fg, style = ts(if (small) 30 else 36, FontWeight.Bold), maxLines = 1)
+                            androidx.compose.material3.Text(title, color = fg, style = ts(if (small) 34 else 42, FontWeight.SemiBold), maxLines = 1)
                         }
                     }
                     Spacer(Modifier.weight(1f).onSizeChanged { gapB = it.height })
@@ -309,6 +280,56 @@ fun TodayScreen(v: Int, onSettings: () -> Unit = {}, onOpenMap: () -> Unit = {})
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { SheetHost.content = null } }
 }
 
+/**
+ * Kopfzeile: „Wien | ☁ 5° Bewölkt“. Wird es zu breit (langer Ortsname, lange Wetter-Wörter), wird alles
+ * gleichmäßig kleiner; reicht das nicht, fällt die Beschreibung weg – nie steht etwas halb abgeschnitten da.
+ */
+@Composable
+private fun HeadLine(
+    place: String, wx: Wx?, night: Boolean, fg: Color,
+    ts: (Int, FontWeight) -> androidx.compose.ui.text.TextStyle, modifier: Modifier
+) {
+    val tm = androidx.compose.ui.text.rememberTextMeasurer()
+    val dens = androidx.compose.ui.platform.LocalDensity.current
+    BoxWithConstraints(modifier, contentAlignment = Alignment.CenterStart) {
+        val room = constraints.maxWidth
+        val temp = wx?.temp?.let { "$it°" }
+        val label = wx?.label()
+        // Größe des Ortsnamens und ob die Beschreibung Platz hat
+        val (size, withLabel) = remember(room, place, temp, label, dens) {
+            fun w(s: String, sz: Int, fw: FontWeight) = tm.measure(s, ts(sz, fw), maxLines = 1, softWrap = false).size.width
+            fun total(sz: Int, lab: Boolean): Int {
+                var x = w(place, sz, FontWeight.SemiBold)
+                if (wx != null) x += with(dens) { (sz + 3).dp.roundToPx() + 21.dp.roundToPx() }
+                if (temp != null) x += w(temp, sz, FontWeight.Medium) + with(dens) { 8.dp.roundToPx() }
+                if (lab && label != null) x += w(label, sz * 2 / 3 + 1, FontWeight.Normal) + with(dens) { 8.dp.roundToPx() }
+                return x + 4
+            }
+            (25 downTo 19).firstOrNull { total(it, true) <= room }?.let { it to true }
+                ?: (25 downTo 18).firstOrNull { total(it, false) <= room }?.let { it to false }
+                ?: (18 to false)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.material3.Text(
+                place, color = fg, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false), style = ts(size, FontWeight.SemiBold)
+            )
+            if (wx != null) {
+                Box(Modifier.padding(horizontal = 10.dp).width(1.dp).height((size - 3).dp).background(fg.copy(alpha = 0.35f)))
+                GlyphIcon(wxGlyph(wx, night), fg, (size + 3).dp)
+                if (temp != null) {
+                    Spacer(Modifier.width(8.dp))
+                    androidx.compose.material3.Text(temp, color = fg, maxLines = 1, softWrap = false, style = ts(size, FontWeight.Medium))
+                }
+                if (withLabel && label != null) {
+                    Spacer(Modifier.width(8.dp))
+                    androidx.compose.material3.Text(label, color = fg.copy(alpha = 0.85f), maxLines = 1, softWrap = false, style = ts(size * 2 / 3 + 1, FontWeight.Normal))
+                }
+            }
+        }
+    }
+}
+
 /** Pfeil in der Datums-Kapsel. */
 @Composable
 private fun PillChevron(path: String, onClick: () -> Unit) {
@@ -332,9 +353,9 @@ private fun wxGlyph(w: Wx, night: Boolean): String = when {
 @Composable
 private fun SkyIconButton(path: String, color: Color, onClick: () -> Unit) {
     Box(
-        Modifier.size(38.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.16f)).tap(scale = 0.9f, onClick = onClick),
+        Modifier.size(42.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.16f)).tap(scale = 0.9f, onClick = onClick),
         contentAlignment = Alignment.Center
-    ) { GlyphIcon(path, color, 18.dp) }
+    ) { GlyphIcon(path, color, 20.dp) }
 }
 
 @Composable
@@ -389,7 +410,7 @@ private fun GlassPrayerRow(e: Ev, first: Boolean, isNext: Boolean, past: Boolean
     ) {
         if (!first) Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.12f)))
         Row(
-            Modifier.fillMaxWidth().heightIn(min = if (tiny) 31.dp else if (small) 36.dp else 44.dp).padding(horizontal = 18.dp),
+            Modifier.fillMaxWidth().heightIn(min = if (tiny) 32.dp else if (small) 40.dp else 50.dp).padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             androidx.compose.foundation.Canvas(Modifier.size(18.dp)) {
@@ -403,14 +424,14 @@ private fun GlassPrayerRow(e: Ev, first: Boolean, isNext: Boolean, past: Boolean
                     e.title, color = Color.White.copy(alpha = alpha), maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
-                    style = androidx.compose.ui.text.TextStyle(fontSize = 17.sp, fontWeight = if (isNext) FontWeight.Bold else FontWeight.Medium)
+                    style = androidx.compose.ui.text.TextStyle(fontFamily = GSans, fontSize = if (tiny) 17.sp else if (small) 19.sp else 20.sp, fontWeight = if (isNext) FontWeight.SemiBold else FontWeight.Medium)
                 )
                 if (nextIn != null) {
                     Spacer(Modifier.width(8.dp))
                     androidx.compose.material3.Text(
                         t("in_time", nextIn), color = if (soon) green else Color.White.copy(alpha = 0.55f), maxLines = 1,
                         softWrap = false,
-                        style = androidx.compose.ui.text.TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
+                        style = androidx.compose.ui.text.TextStyle(fontFamily = GSans, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
                     )
                 }
                 // kleiner Wecker, wenn für dieses Gebet einer gestellt ist
@@ -428,8 +449,9 @@ private fun GlassPrayerRow(e: Ev, first: Boolean, isNext: Boolean, past: Boolean
             androidx.compose.material3.Text(
                 Fmt.time(e.at), color = Color.White.copy(alpha = alpha), maxLines = 1,
                 style = androidx.compose.ui.text.TextStyle(
-                    fontSize = 19.sp, fontWeight = if (past && !isNext) FontWeight.Medium else FontWeight.SemiBold,
-                    fontFeatureSettings = "tnum", letterSpacing = 0.2.sp
+                fontFamily = GSans,
+                    fontSize = if (tiny) 17.sp else if (small) 19.sp else 20.sp, fontWeight = if (past && !isNext) FontWeight.Medium else FontWeight.SemiBold,
+                    fontFeatureSettings = "tnum"
                 )
             )
         }

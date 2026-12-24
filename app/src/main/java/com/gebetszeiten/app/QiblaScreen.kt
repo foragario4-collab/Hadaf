@@ -174,6 +174,8 @@ private fun statusText(hasSensor: Boolean, aligned: Boolean, diff: Double): Stri
 
 @Composable
 private fun RoundCompass(az: Float, bearing: Double, diff: Double, aligned: Boolean, hasSensor: Boolean, modifier: Modifier) {
+    val fontCtx = androidx.compose.ui.platform.LocalContext.current
+    val qiblaFont = androidx.compose.runtime.remember { try { fontCtx.resources.getFont(R.font.gsans_regular) } catch (e: Exception) { android.graphics.Typeface.DEFAULT } }
     val p = LocalPal.current
     val density = LocalDensity.current
     val fg = p.text
@@ -256,7 +258,7 @@ private fun RoundCompass(az: Float, bearing: Double, diff: Double, aligned: Bool
                     textAlign = Paint.Align.CENTER
                     textSize = r * 0.26f
                     color = fg.toArgb()
-                    typeface = android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL)
+                    typeface = qiblaFont
                 }
                 val degTxt = if (hasSensor) "${az.roundToInt() % 360}°" else "–"
                 drawIntoCanvas {

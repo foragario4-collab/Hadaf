@@ -209,10 +209,10 @@ fun OnboardingScreen(v: Int) {
 
     @Composable
     fun Title(title: String, sub: String?) {
-        Text(title, color = fg, fontSize = 30.sp, fontWeight = FontWeight.Bold, style = TextStyle(shadow = shade, letterSpacing = (-0.4).sp))
+        Text(title, color = fg, fontSize = 30.sp, fontWeight = FontWeight.Bold, style = TextStyle(fontFamily = GSans, shadow = shade, letterSpacing = (-0.4).sp))
         if (sub != null) {
             Spacer(Modifier.height(6.dp))
-            Text(sub, color = subFg, fontSize = 15.sp, lineHeight = 21.sp, style = TextStyle(shadow = shade))
+            Text(sub, color = subFg, fontSize = 15.sp, lineHeight = 21.sp, style = TextStyle(fontFamily = GSans, shadow = shade))
         }
         Spacer(Modifier.height(16.dp))
     }
@@ -221,7 +221,7 @@ fun OnboardingScreen(v: Int) {
     fun Label(text: String) {
         Text(
             text.uppercase(), color = fg.copy(alpha = 0.72f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.5.sp,
-            modifier = Modifier.padding(start = 8.dp, top = 16.dp, bottom = 7.dp), style = TextStyle(shadow = shade)
+            modifier = Modifier.padding(start = 8.dp, top = 16.dp, bottom = 7.dp), style = TextStyle(fontFamily = GSans, shadow = shade)
         )
     }
 
@@ -300,9 +300,9 @@ fun OnboardingScreen(v: Int) {
 
     @Composable
     fun CenterText(title: String, sub: String) {
-        Text(title, color = fg, fontSize = 30.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, style = TextStyle(shadow = shade))
+        Text(title, color = fg, fontSize = 30.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, style = TextStyle(fontFamily = GSans, shadow = shade))
         Spacer(Modifier.height(8.dp))
-        Text(sub, color = subFg, fontSize = 15.sp, lineHeight = 21.sp, textAlign = TextAlign.Center, style = TextStyle(shadow = shade))
+        Text(sub, color = subFg, fontSize = 15.sp, lineHeight = 21.sp, textAlign = TextAlign.Center, style = TextStyle(fontFamily = GSans, shadow = shade))
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -348,9 +348,9 @@ fun OnboardingScreen(v: Int) {
                             contentAlignment = Alignment.Center
                         ) { PathIcon(Og.MOON, Color.White, 56.dp, fill = true) }
                         Spacer(Modifier.height(22.dp))
-                        Text(t("ob_welcome"), color = fg, fontSize = 36.sp, fontWeight = FontWeight.Bold, style = TextStyle(shadow = shade))
+                        Text(t("ob_welcome"), color = fg, fontSize = 36.sp, fontWeight = FontWeight.Bold, style = TextStyle(fontFamily = GSans, shadow = shade))
                         Spacer(Modifier.height(8.dp))
-                        Text(t("ob_welcome_sub"), color = subFg, fontSize = 15.sp, lineHeight = 21.sp, textAlign = TextAlign.Center, style = TextStyle(shadow = shade))
+                        Text(t("ob_welcome_sub"), color = subFg, fontSize = 15.sp, lineHeight = 21.sp, textAlign = TextAlign.Center, style = TextStyle(fontFamily = GSans, shadow = shade))
                     }
                     // ---------- 2 Sprache ----------
                     1 -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -495,7 +495,7 @@ fun OnboardingScreen(v: Int) {
                         Spacer(Modifier.height(18.dp))
                         CenterText(t("ob_done"), t("ob_done_sub"))
                         Spacer(Modifier.height(12.dp))
-                        Text(t("ob_more2"), color = fg.copy(alpha = 0.7f), fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Center, style = TextStyle(shadow = shade))
+                        Text(t("ob_more2"), color = fg.copy(alpha = 0.7f), fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Center, style = TextStyle(fontFamily = GSans, shadow = shade))
                     }
                 }
             }
@@ -519,11 +519,11 @@ fun OnboardingScreen(v: Int) {
             Box(Modifier.fillMaxWidth().height(46.dp), contentAlignment = Alignment.Center) {
                 when (step) {
                     in 1..4, 6 -> Text(
-                        t("back"), color = fg.copy(alpha = 0.85f), fontSize = 15.sp, style = TextStyle(shadow = shade),
+                        t("back"), color = fg.copy(alpha = 0.85f), fontSize = 15.sp, style = TextStyle(fontFamily = GSans, shadow = shade),
                         modifier = Modifier.tap(dim = false) { step-- }.padding(10.dp)
                     )
                     5 -> Text(
-                        t("ob_later"), color = fg.copy(alpha = 0.85f), fontSize = 15.sp, style = TextStyle(shadow = shade),
+                        t("ob_later"), color = fg.copy(alpha = 0.85f), fontSize = 15.sp, style = TextStyle(fontFamily = GSans, shadow = shade),
                         modifier = Modifier.tap(dim = false) { step = 6 }.padding(10.dp)
                     )
                 }

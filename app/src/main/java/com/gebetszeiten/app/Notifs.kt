@@ -588,7 +588,7 @@ object Notifs {
     private fun font(ctx: Context): android.graphics.Typeface {
         font?.let { return it }
         val f = try {
-            android.graphics.Typeface.Builder(ctx.assets, "fonts/outfit.ttf").setFontVariationSettings("'wght' 700").build()
+            ctx.resources.getFont(R.font.gsans_bold)
         } catch (e: Throwable) { null } ?: android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
         font = f
         return f

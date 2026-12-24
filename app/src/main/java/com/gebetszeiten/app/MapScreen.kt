@@ -831,7 +831,7 @@ internal fun Field(label: String, value: String, keyboard: KeyboardType = Keyboa
                 value = value,
                 onValueChange = onChange,
                 singleLine = true,
-                textStyle = TextStyle(color = p.text, fontSize = 16.sp),
+                textStyle = TextStyle(fontFamily = GSans, color = p.text, fontSize = 16.sp),
                 cursorBrush = SolidColor(Color(0xFF007AFF)),
                 keyboardOptions = KeyboardOptions(keyboardType = keyboard),
                 modifier = Modifier.fillMaxWidth()
@@ -946,7 +946,7 @@ private fun AddMosqueDialog(onClose: () -> Unit, onSaved: (Mosque) -> Unit, onPi
                     value = query,
                     onValueChange = { query = it },
                     singleLine = true,
-                    textStyle = TextStyle(color = p.text, fontSize = 15.sp),
+                    textStyle = TextStyle(fontFamily = GSans, color = p.text, fontSize = 15.sp),
                     cursorBrush = SolidColor(Color(0xFF007AFF)),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -967,7 +967,7 @@ private fun AddMosqueDialog(onClose: () -> Unit, onSaved: (Mosque) -> Unit, onPi
                 value = link,
                 onValueChange = { link = it },
                 singleLine = true,
-                textStyle = TextStyle(color = p.text, fontSize = 15.sp),
+                textStyle = TextStyle(fontFamily = GSans, color = p.text, fontSize = 15.sp),
                 cursorBrush = SolidColor(Color(0xFF007AFF)),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 modifier = Modifier.weight(1f)
@@ -1125,6 +1125,7 @@ private fun TimeField(label: String, digits: String, onChange: (String) -> Unit)
                 },
                 singleLine = true,
                 textStyle = TextStyle(
+                fontFamily = GSans,
                     color = p.text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold,
                     textAlign = androidx.compose.ui.text.style.TextAlign.End
                 ),

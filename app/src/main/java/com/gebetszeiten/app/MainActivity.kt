@@ -141,7 +141,7 @@ fun App() {
         }
     }
     // Material-Bausteine (Dialoge, Ladekreise, Textauswahl) passen sich hell/dunkel an
-    androidx.compose.material3.MaterialTheme(colorScheme = materialScheme(pal)) {
+    androidx.compose.material3.MaterialTheme(colorScheme = materialScheme(pal), typography = AppType) {
     CompositionLocalProvider(LocalPal provides pal, LocalLayoutDirection provides dir) {
         // Statusleiste (Uhrzeit, Akku): auf dem Himmel je nach Helligkeit, sonst passend zu Hell/Dunkel
         val onSky = !Prefs.setupDone || (tab == 0 && !showSettings)

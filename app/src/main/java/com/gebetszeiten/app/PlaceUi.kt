@@ -164,7 +164,7 @@ fun AddPlaceDialog(kind0: String, lat: Double, lng: Double, onClose: () -> Unit,
                 if (hours.isEmpty()) Txt(t("hours_hint"), 16, color = p.sub)
                 BasicTextField(
                     value = hours, onValueChange = { hours = it }, singleLine = true,
-                    textStyle = TextStyle(color = p.text, fontSize = 16.sp),
+                    textStyle = TextStyle(fontFamily = GSans, color = p.text, fontSize = 16.sp),
                     cursorBrush = SolidColor(Color(0xFF007AFF)), modifier = Modifier.fillMaxWidth()
                 )
             }

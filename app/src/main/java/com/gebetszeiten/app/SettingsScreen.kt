@@ -739,7 +739,7 @@ private fun CoordDialog(onClose: () -> Unit) {
     var name by remember { mutableStateOf("") }
     var lat by remember { mutableStateOf("") }
     var lng by remember { mutableStateOf("") }
-    val style = TextStyle(color = p.text, fontSize = 17.sp)
+    val style = TextStyle(fontFamily = GSans, color = p.text, fontSize = 17.sp)
 
     @Composable
     fun CField(label: String, value: String, number: Boolean, onChange: (String) -> Unit) {

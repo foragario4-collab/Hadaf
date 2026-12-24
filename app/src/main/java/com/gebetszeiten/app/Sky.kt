@@ -229,9 +229,9 @@ fun SkyHero(
     Column(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
-                Text(dateText, color = fg.copy(alpha = 0.9f), style = TextStyle(fontSize = 13.sp, shadow = shadow), maxLines = 1)
+                Text(dateText, color = fg.copy(alpha = 0.9f), style = TextStyle(fontFamily = GSans, fontSize = 13.sp, shadow = shadow), maxLines = 1)
                 val wtxt = listOfNotNull(place, wx?.temp?.let { "$it°" }, wx?.label()).joinToString(" · ")
-                Text(wtxt, color = fg, style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, shadow = shadow), maxLines = 1)
+                Text(wtxt, color = fg, style = TextStyle(fontFamily = GSans, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, shadow = shadow), maxLines = 1)
             }
             Box(
                 Modifier.size(40.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.18f)).tap(scale = 0.9f, onClick = onSettings),
@@ -240,10 +240,10 @@ fun SkyHero(
         }
         Spacer(Modifier.height(84.dp))
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(t("next_up").uppercase(), color = fg.copy(alpha = 0.9f), style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp, shadow = shadow))
-            Text(nextTitle, color = fg, style = TextStyle(fontSize = 42.sp, fontWeight = FontWeight.Bold, shadow = shadow), maxLines = 1)
-            Text(countdown, color = fg, style = TextStyle(fontSize = 64.sp, fontWeight = FontWeight.ExtraLight, letterSpacing = (-2).sp, shadow = shadow), maxLines = 1)
-            Text(atText, color = fg.copy(alpha = 0.92f), style = TextStyle(fontSize = 15.sp, shadow = shadow))
+            Text(t("next_up").uppercase(), color = fg.copy(alpha = 0.9f), style = TextStyle(fontFamily = GSans, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp, shadow = shadow))
+            Text(nextTitle, color = fg, style = TextStyle(fontFamily = GSans, fontSize = 42.sp, fontWeight = FontWeight.Bold, shadow = shadow), maxLines = 1)
+            Text(countdown, color = fg, style = TextStyle(fontFamily = GSans, fontSize = 64.sp, fontWeight = FontWeight.ExtraLight, letterSpacing = (-2).sp, shadow = shadow), maxLines = 1)
+            Text(atText, color = fg.copy(alpha = 0.92f), style = TextStyle(fontFamily = GSans, fontSize = 15.sp, shadow = shadow))
             Spacer(Modifier.height(10.dp))
             Box(Modifier.width(180.dp).height(5.dp).clip(RoundedCornerShape(3.dp)).background(fg.copy(alpha = 0.25f))) {
                 Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).height(5.dp).clip(RoundedCornerShape(3.dp)).background(fg))
