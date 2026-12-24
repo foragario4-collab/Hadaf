@@ -147,25 +147,33 @@ fun TodayScreen(v: Int, onSettings: () -> Unit = {}, onOpenMap: () -> Unit = {})
                 // (leere Flächen über und unter dem Countdown) → zurück zur normalen Größe. Kurz warten, damit
                 // nachladende Teile (Wetter, Moschee-Karte) nicht zu einem falschen Verkleinern führen.
                 val dens = androidx.compose.ui.platform.LocalDensity.current
-                var fit by remember(maxHeight) { mutableIntStateOf(0) }
+                // Die Liste und die Datums-Kapsel sind an jedem Tag gleich groß: Wird es heute eng, wird zuerst der
+                // Countdown kleiner (Stufe 1–2), erst danach die Zeilen (3–5) – und die dann auch an den anderen Tagen.
+                var fit by remember(maxHeight) { mutableIntStateOf(lastFit) }
                 var boxBottom by remember { mutableIntStateOf(0) }
                 var listBottom by remember { mutableIntStateOf(0) }
                 var gapA by remember { mutableIntStateOf(0) }
                 var gapB by remember { mutableIntStateOf(0) }
                 val rowsN = list.size
-                LaunchedEffect(fit, boxBottom, listBottom, gapA + gapB, rowsN) {
+                LaunchedEffect(fit, boxBottom, listBottom, gapA + gapB, rowsN, isToday) {
                     if (boxBottom == 0 || listBottom == 0) return@LaunchedEffect
-                    kotlinx.coroutines.delay(300)
-                    if (listBottom > boxBottom + 1) {
-                        if (fit < 2) fit += 1
-                    } else if (fit > 0) {
-                        // so viel Platz braucht die nächstgrößere Stufe zusätzlich (Zeilen + Countdown + Kopf)
-                        val need = with(dens) { (if (fit == 2) rowsN * 8 + 34 else rowsN * 10 + 50).dp.toPx() + 24.dp.toPx() }
-                        if (gapA + gapB > need) fit -= 1
+                    kotlinx.coroutines.delay(200)
+                    // so viel spart jede Stufe gegenüber der vorigen
+                    val saves = with(dens) { listOf(31, 21, rowsN * 5, rowsN * 5 + 4, rowsN * 8).map { it.dp.toPx() } }
+                    var over = (listBottom - boxBottom).toFloat()
+                    if (over > 1f) {
+                        var f = fit
+                        while (over > 1f && f < saves.size) over -= saves[f++]
+                        fit = f
+                    } else if (fit > 0 && isToday) {
+                        // größer nur, wenn heute wirklich Platz ist – an anderen Tagen fehlt der Countdown
+                        if (gapA + gapB > saves[fit - 1] + with(dens) { 24.dp.toPx() }) fit -= 1
                     }
+                    lastFit = fit
                 }
-                val small = maxHeight < 700.dp || fit >= 1
-                val tiny = fit >= 2
+                val hero = fit.coerceAtMost(2)
+                val rowLevel = (fit - 2).coerceIn(0, 3)
+                val small = rowLevel >= 2
                 Column(Modifier.fillMaxSize().onGloballyPositioned { c -> boxBottom = (c.positionInRoot().y + c.size.height).toInt() }) {
                     // Kopf: alles mittig – Ort, Wetter und Datum in einer Glas-Kapsel mit Pfeilen für die Tage
                     val ts = { size: Int, w: FontWeight -> androidx.compose.ui.text.TextStyle(fontFamily = GSans, fontSize = size.sp, fontWeight = w, shadow = shadow) }
@@ -212,15 +220,15 @@ fun TodayScreen(v: Int, onSettings: () -> Unit = {}, onOpenMap: () -> Unit = {})
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                         if (isToday) {
                             androidx.compose.material3.Text(if (next.kind.prayer) t("next_prayer_up") else t("next_up"), color = fg.copy(alpha = 0.85f), style = ts(15, FontWeight.SemiBold))
-                            androidx.compose.material3.Text(next.title, color = fg, style = (if (tiny) 30 else if (small) 37 else 46).let { ts(it, FontWeight.SemiBold).copy(lineHeight = (it * 1.12f).sp) }, maxLines = 1)
-                            androidx.compose.material3.Text(WidgetPainter.cd(next.at - now), color = fg, style = (if (tiny) 46 else if (small) 58 else 76).let { ts(it, FontWeight.Normal).copy(letterSpacing = (-2).sp, lineHeight = (it * 1.06f).sp) }, maxLines = 1)
-                            androidx.compose.material3.Text(if (next.day != today) t("hero_tomorrow", Fmt.time(next.at)) else t("at_time", Fmt.time(next.at)), color = fg.copy(alpha = 0.92f), style = ts(if (small) 15 else 17, FontWeight.Normal))
+                            androidx.compose.material3.Text(next.title, color = fg, style = (if (hero == 2) 30 else if (hero == 1) 37 else 46).let { ts(it, FontWeight.SemiBold).copy(lineHeight = (it * 1.12f).sp) }, maxLines = 1)
+                            androidx.compose.material3.Text(WidgetPainter.cd(next.at - now), color = fg, style = (if (hero == 2) 46 else if (hero == 1) 58 else 76).let { ts(it, FontWeight.Normal).copy(letterSpacing = (-2).sp, lineHeight = (it * 1.06f).sp) }, maxLines = 1)
+                            androidx.compose.material3.Text(if (next.day != today) t("hero_tomorrow", Fmt.time(next.at)) else t("at_time", Fmt.time(next.at)), color = fg.copy(alpha = 0.92f), style = ts(if (hero > 0) 15 else 17, FontWeight.Normal))
                             Spacer(Modifier.height(10.dp))
                             Box(Modifier.width(170.dp).height(5.dp).clip(RoundedCornerShape(3.dp)).background(fg.copy(alpha = 0.25f))) {
                                 Box(Modifier.fillMaxWidth(frac).height(5.dp).clip(RoundedCornerShape(3.dp)).background(fg))
                             }
                         } else {
-                            androidx.compose.material3.Text(title, color = fg, style = ts(if (small) 34 else 42, FontWeight.SemiBold), maxLines = 1)
+                            androidx.compose.material3.Text(title, color = fg, style = ts(42, FontWeight.SemiBold), maxLines = 1)
                         }
                     }
                     Spacer(Modifier.weight(1f).onSizeChanged { gapB = it.height })
@@ -260,7 +268,7 @@ fun TodayScreen(v: Int, onSettings: () -> Unit = {}, onOpenMap: () -> Unit = {})
                             GlassPrayerRow(
                                 e, first = i == 0, isNext = isToday && e == next, past = isToday && e.at <= now,
                                 nextIn = if (isToday) nextOf(e)?.let { WidgetPainter.cd(it - now) } else null,
-                                soon = isToday && e.at > now, small = small, tiny = tiny
+                                soon = isToday && e.at > now, level = rowLevel
                             ) { sheetKind = e.kind }
                         }
                     }
@@ -329,6 +337,9 @@ private fun HeadLine(
         }
     }
 }
+
+/** Zuletzt passende Größen-Stufe, damit „Heute“ beim Öffnen nicht erst springt. */
+private var lastFit = 0
 
 /** Pfeil in der Datums-Kapsel. */
 @Composable
@@ -400,7 +411,7 @@ private fun PrayerRow(ctx: Context, e: Ev, first: Boolean, isNext: Boolean, past
  * Antippen wechselt Aus → Ton → Adhan (kurze Bestätigung unten).
  */
 @Composable
-private fun GlassPrayerRow(e: Ev, first: Boolean, isNext: Boolean, past: Boolean, nextIn: String?, soon: Boolean, small: Boolean, tiny: Boolean = false, onTap: () -> Unit) {
+private fun GlassPrayerRow(e: Ev, first: Boolean, isNext: Boolean, past: Boolean, nextIn: String?, soon: Boolean, level: Int, onTap: () -> Unit) {
     val green = Color(0xFF7CF0C8)
     val alpha = if (past && !isNext) 0.55f else 1f
     Column(
@@ -410,7 +421,7 @@ private fun GlassPrayerRow(e: Ev, first: Boolean, isNext: Boolean, past: Boolean
     ) {
         if (!first) Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.12f)))
         Row(
-            Modifier.fillMaxWidth().heightIn(min = if (tiny) 32.dp else if (small) 40.dp else 50.dp).padding(horizontal = 16.dp),
+            Modifier.fillMaxWidth().heightIn(min = when (level) { 0 -> 50.dp; 1 -> 45.dp; 2 -> 40.dp; else -> 32.dp }).padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             androidx.compose.foundation.Canvas(Modifier.size(18.dp)) {
@@ -424,7 +435,7 @@ private fun GlassPrayerRow(e: Ev, first: Boolean, isNext: Boolean, past: Boolean
                     e.title, color = Color.White.copy(alpha = alpha), maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
-                    style = androidx.compose.ui.text.TextStyle(fontFamily = GSans, fontSize = if (tiny) 17.sp else if (small) 19.sp else 20.sp, fontWeight = if (isNext) FontWeight.SemiBold else FontWeight.Medium)
+                    style = androidx.compose.ui.text.TextStyle(fontFamily = GSans, fontSize = if (level == 3) 17.sp else if (level == 2) 19.sp else 20.sp, fontWeight = if (isNext) FontWeight.SemiBold else FontWeight.Medium)
                 )
                 if (nextIn != null) {
                     Spacer(Modifier.width(8.dp))
@@ -450,7 +461,7 @@ private fun GlassPrayerRow(e: Ev, first: Boolean, isNext: Boolean, past: Boolean
                 Fmt.time(e.at), color = Color.White.copy(alpha = alpha), maxLines = 1,
                 style = androidx.compose.ui.text.TextStyle(
                 fontFamily = GSans,
-                    fontSize = if (tiny) 17.sp else if (small) 19.sp else 20.sp, fontWeight = if (past && !isNext) FontWeight.Medium else FontWeight.SemiBold,
+                    fontSize = if (level == 3) 17.sp else if (level == 2) 19.sp else 20.sp, fontWeight = if (past && !isNext) FontWeight.Medium else FontWeight.SemiBold,
                     fontFeatureSettings = "tnum"
                 )
             )
