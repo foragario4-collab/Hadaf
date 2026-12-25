@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.Build
 import android.content.pm.PackageManager
 import android.location.Location
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -273,10 +274,10 @@ fun TodayScreen(v: Int, onSettings: () -> Unit = {}, onOpenMap: () -> Unit = {})
                                 e, first = i == 0, isNext = lit, past = isToday && e.at <= now,
                                 nextIn = when {
                                     !isToday -> null
-                                    e == cur -> t("still", WidgetPainter.cd(next.at - now))
+                                    e == cur -> null // die Restzeit steht schon groß in der Mitte
                                     else -> nextOf(e)?.let { t("in_time", WidgetPainter.cd(it - now)) }
                                 },
-                                soon = isToday && (e.at > now || e == cur), level = rowLevel
+                                soon = isToday && e.at > now, live = isToday && e == cur, level = rowLevel
                             ) { sheetKind = e.kind }
                         }
                     }
@@ -418,8 +419,45 @@ private fun PrayerRow(ctx: Context, e: Ev, first: Boolean, isNext: Boolean, past
  * beim nächsten Gebet „in 1:12“ in Grün, große Uhrzeit. Vergangene Gebete gedämpft.
  * Antippen wechselt Aus → Ton → Adhan (kurze Bestätigung unten).
  */
+/** Grüne LED beim laufenden Gebet: atmet weich und schickt einen Ring nach außen. Gleich groß wie der normale Punkt. */
 @Composable
-private fun GlassPrayerRow(e: Ev, first: Boolean, isNext: Boolean, past: Boolean, nextIn: String?, soon: Boolean, level: Int, onTap: () -> Unit) {
+private fun LiveLed(green: Color) {
+    val tr = androidx.compose.animation.core.rememberInfiniteTransition(label = "led")
+    val glow = tr.animateFloat(
+        0.45f, 1f,
+        androidx.compose.animation.core.infiniteRepeatable(
+            androidx.compose.animation.core.tween(1300, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+            androidx.compose.animation.core.RepeatMode.Reverse
+        ), label = "glow"
+    )
+    val ring = tr.animateFloat(
+        0f, 1f,
+        androidx.compose.animation.core.infiniteRepeatable(
+            androidx.compose.animation.core.tween(2600, easing = androidx.compose.animation.core.LinearOutSlowInEasing)
+        ), label = "ring"
+    )
+    // Werte erst beim Zeichnen lesen, damit nur der Punkt neu gemalt wird
+    androidx.compose.foundation.Canvas(Modifier.size(18.dp)) {
+        val g = glow.value
+        val q = ring.value
+        val halo = 15.dp.toPx()
+        drawCircle(
+            androidx.compose.ui.graphics.Brush.radialGradient(
+                listOf(green.copy(alpha = 0.75f * g), green.copy(alpha = 0.22f * g), green.copy(alpha = 0f)),
+                center = center, radius = halo
+            ), radius = halo
+        )
+        drawCircle(
+            green.copy(alpha = 0.55f * (1f - q)), radius = 5.dp.toPx() + 9.dp.toPx() * q,
+            style = androidx.compose.ui.graphics.drawscope.Stroke(1.2.dp.toPx())
+        )
+        drawCircle(green, radius = 4.8.dp.toPx())
+        drawCircle(Color.White.copy(alpha = 0.35f + 0.5f * g), radius = 2.dp.toPx())
+    }
+}
+
+@Composable
+private fun GlassPrayerRow(e: Ev, first: Boolean, isNext: Boolean, past: Boolean, nextIn: String?, soon: Boolean, live: Boolean, level: Int, onTap: () -> Unit) {
     val green = Color(0xFF7CF0C8)
     val alpha = if (past && !isNext) 0.55f else 1f
     Column(
@@ -432,7 +470,7 @@ private fun GlassPrayerRow(e: Ev, first: Boolean, isNext: Boolean, past: Boolean
             Modifier.fillMaxWidth().heightIn(min = when (level) { 0 -> 50.dp; 1 -> 45.dp; 2 -> 40.dp; else -> 32.dp }).padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            androidx.compose.foundation.Canvas(Modifier.size(18.dp)) {
+            if (live) LiveLed(green) else androidx.compose.foundation.Canvas(Modifier.size(18.dp)) {
                 if (isNext) drawCircle(green.copy(alpha = 0.35f), size.minDimension * 0.45f)
                 drawCircle(if (isNext) green else Color.White.copy(alpha = 0.35f * alpha), size.minDimension * 0.22f)
             }
