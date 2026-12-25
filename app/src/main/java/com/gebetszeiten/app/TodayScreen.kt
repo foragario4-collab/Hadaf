@@ -100,6 +100,9 @@ fun TodayScreen(v: Int, onSettings: () -> Unit = {}, onOpenMap: () -> Unit = {})
     val ni = evs.indexOfFirst { it.at > now }.coerceAtLeast(1)
     val next = evs[ni]
     val prev = evs[ni - 1]
+    // Läuft gerade eine Gebetszeit (Fajr bis Sonnenaufgang, Dhuhr bis Asr … Isha bis Mitternacht)?
+    // Dann steht dieses Gebet in der Mitte und leuchtet in der Liste, mit der Zeit, die noch bleibt.
+    val cur = prev.takeIf { it.kind.prayer }
     val frac = ((now - prev.at).toFloat() / (next.at - prev.at).coerceAtLeast(1)).coerceIn(0f, 1f)
     var offset by rememberSaveable { mutableIntStateOf(0) }
     val isToday = offset == 0
@@ -219,10 +222,10 @@ fun TodayScreen(v: Int, onSettings: () -> Unit = {}, onOpenMap: () -> Unit = {})
                     // Mitte: nächstes Gebet groß (heute) bzw. Titel des gewählten Tages
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                         if (isToday) {
-                            androidx.compose.material3.Text(if (next.kind.prayer) t("next_prayer_up") else t("next_up"), color = fg.copy(alpha = 0.85f), style = ts(15, FontWeight.SemiBold))
-                            androidx.compose.material3.Text(next.title, color = fg, style = (if (hero == 2) 30 else if (hero == 1) 37 else 46).let { ts(it, FontWeight.SemiBold).copy(lineHeight = (it * 1.12f).sp) }, maxLines = 1)
+                            androidx.compose.material3.Text(if (cur != null) t("now_up") else if (next.kind.prayer) t("next_prayer_up") else t("next_up"), color = fg.copy(alpha = 0.85f), style = ts(15, FontWeight.SemiBold))
+                            androidx.compose.material3.Text((cur ?: next).title, color = fg, style = (if (hero == 2) 30 else if (hero == 1) 37 else 46).let { ts(it, FontWeight.SemiBold).copy(lineHeight = (it * 1.12f).sp) }, maxLines = 1)
                             androidx.compose.material3.Text(WidgetPainter.cd(next.at - now), color = fg, style = (if (hero == 2) 46 else if (hero == 1) 58 else 76).let { ts(it, FontWeight.Normal).copy(letterSpacing = (-2).sp, lineHeight = (it * 1.06f).sp) }, maxLines = 1)
-                            androidx.compose.material3.Text(if (next.day != today) t("hero_tomorrow", Fmt.time(next.at)) else t("at_time", Fmt.time(next.at)), color = fg.copy(alpha = 0.92f), style = ts(if (hero > 0) 15 else 17, FontWeight.Normal))
+                            androidx.compose.material3.Text(if (cur != null) t("now_until", next.title, Fmt.time(next.at)) else if (next.day != today) t("hero_tomorrow", Fmt.time(next.at)) else t("at_time", Fmt.time(next.at)), color = fg.copy(alpha = 0.92f), style = ts(if (hero > 0) 15 else 17, FontWeight.Normal))
                             Spacer(Modifier.height(10.dp))
                             Box(Modifier.width(170.dp).height(5.dp).clip(RoundedCornerShape(3.dp)).background(fg.copy(alpha = 0.25f))) {
                                 Box(Modifier.fillMaxWidth(frac).height(5.dp).clip(RoundedCornerShape(3.dp)).background(fg))
@@ -265,10 +268,15 @@ fun TodayScreen(v: Int, onSettings: () -> Unit = {}, onOpenMap: () -> Unit = {})
                             .glass(reg, "list", 24.dp, tint)
                     ) {
                         list.forEachIndexed { i, e ->
+                            val lit = isToday && e == (cur?.takeIf { it in list } ?: next)
                             GlassPrayerRow(
-                                e, first = i == 0, isNext = isToday && e == next, past = isToday && e.at <= now,
-                                nextIn = if (isToday) nextOf(e)?.let { WidgetPainter.cd(it - now) } else null,
-                                soon = isToday && e.at > now, level = rowLevel
+                                e, first = i == 0, isNext = lit, past = isToday && e.at <= now,
+                                nextIn = when {
+                                    !isToday -> null
+                                    e == cur -> t("still", WidgetPainter.cd(next.at - now))
+                                    else -> nextOf(e)?.let { t("in_time", WidgetPainter.cd(it - now)) }
+                                },
+                                soon = isToday && (e.at > now || e == cur), level = rowLevel
                             ) { sheetKind = e.kind }
                         }
                     }
@@ -440,14 +448,14 @@ private fun GlassPrayerRow(e: Ev, first: Boolean, isNext: Boolean, past: Boolean
                 if (nextIn != null) {
                     Spacer(Modifier.width(8.dp))
                     androidx.compose.material3.Text(
-                        t("in_time", nextIn), color = if (soon) green else Color.White.copy(alpha = 0.55f), maxLines = 1,
+                        nextIn, color = if (soon) green else Color.White.copy(alpha = 0.55f), maxLines = 1,
                         softWrap = false,
                         style = androidx.compose.ui.text.TextStyle(fontFamily = GSans, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
                     )
                 }
                 // kleiner Wecker, wenn für dieses Gebet einer gestellt ist
                 // gebetet: grüner Haken statt Wecker
-                val prayedNow = e.kind.prayer && past && Wecker.isPrayed(e)
+                val prayedNow = e.kind.prayer && Wecker.isPrayed(e)
                 if (prayedNow) {
                     Spacer(Modifier.width(8.dp))
                     GlyphIcon(GLYPH_CHECK, Color(0xFF5BE584), 16.dp)

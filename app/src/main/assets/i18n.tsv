@@ -33,7 +33,7 @@ c_SUNRISE	Shur.	Sunr.	Güneş	Izl.	Izl.	Lindja	Lever	Восх.	Малх	日出	�
 c_DHUHR	Dhuhr	Dhuhr	Öğle	Podne	Podne	Dreka	Dhuhr	Зухр	Делкъа	晌礼	الظهر
 c_JUMUAH	Jum.	Jum.	Cuma	Džuma	Džuma	Xhuma	Jum.	Джума	Пӏер.	主麻	الجمعة
 today_title	Heute	Today	Bugün	Danas	Danas	Sot	Aujourd’hui	Сегодня	Тахана	今天	اليوم
-next_up	NÄCHSTES	UP NEXT	SIRADAKİ	SLJEDEĆE	SLEDEĆE	NË VIJIM	SUIVANT	ДАЛЕЕ	ТӀЕХЬАРА	下一个	التالي
+next_up	Nächstes	Up next	Sıradaki	Sljedeće	Sledeće	Në vijim	Suivant	Далее	ТӀЕХЬАРА	下一个	التالي
 still	noch {0}	{0} left	{0} kaldı	još {0}	još {0}	edhe {0}	encore {0}	ещё {0}	кхин {0}	还有 {0}	متبقٍ {0}
 dur_hm	{0} Std {1} Min	{0} h {1} min	{0} sa {1} dk	{0} h {1} min	{0} h {1} min	{0} orë {1} min	{0} h {1} min	{0} ч {1} мин	{0} сахь {1} мин	{0}小时{1}分	{0} س {1} د
 dur_m	{0} Min	{0} min	{0} dk	{0} min	{0} min	{0} min	{0} min	{0} мин	{0} мин	{0}分钟	{0} د
@@ -678,3 +678,5 @@ prayed	Gebetet	Prayed	Kıldım	Klanjao	Klanjao	U fala	Prié	Помолился	�
 prayed_sub	Schaltet den Wecker heute aus	Turns today’s alarm off	Bugünkü alarmı kapatır	Isključuje današnji budilnik	Isključuje današnji budilnik	Fik alarmin e sotëm	Coupe le réveil du jour	Отключит будильник на сегодня	Отключит будильник на сегодня	关闭今天的闹钟	يوقف منبه اليوم
 prayed_off	Wecker läutet heute nicht mehr	Alarm won’t ring today	Alarm bugün çalmayacak	Budilnik danas više ne zvoni	Budilnik danas više ne zvoni	Alarmi nuk bie më sot	Le réveil ne sonnera plus	Будильник сегодня не зазвонит	Будильник сегодня не зазвонит	今天不再响铃	لن يرن المنبه اليوم
 prayed_from	Abhaken geht ab {0}	Available from {0}	{0} itibarıyla işaretlenir	Moguće od {0}	Moguće od {0}	E mundur nga {0}	Possible dès {0}	Доступно с {0}	Доступно с {0}	{0} 起可标记	متاح من {0}
+now_up	Jetzt	Now	Şimdi	Sada	Sada	Tani	Maintenant	Сейчас	ХӀинца	现在	الآن
+now_until	noch bis {0} um {1}	until {0} at {1}	{0} vaktine kadar ({1})	još do: {0} u {1}	još do: {0} u {1}	deri në {0} në {1}	jusqu’à {0} à {1}	до: {0} в {1}	до: {0} в {1}	直到{0} {1}	حتى {0} في {1}
