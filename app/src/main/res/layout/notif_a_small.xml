@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Mitteilung zugeklappt: links Name und Zeile darunter, rechts groß die Zeit -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:minHeight="46dp"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:layout_marginEnd="10dp"
+        android:orientation="vertical">
+        <TextView android:id="@+id/a_name" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:textAppearance="@android:style/TextAppearance.Material.Notification.Title"
+            android:fontFamily="sans-serif-medium" android:textSize="17sp"
+            android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" />
+        <TextView android:id="@+id/a_sub" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:textAppearance="@android:style/TextAppearance.Material.Notification" android:textSize="13sp"
+            android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" />
+    </LinearLayout>
+    <Chronometer android:id="@+id/a_time" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:textAppearance="@android:style/TextAppearance.Material.Notification.Title"
+        android:fontFamily="sans-serif-medium" android:textSize="27sp" android:fontFeatureSettings="tnum"
+        android:includeFontPadding="false" android:maxLines="1" />
+    <TextView android:id="@+id/a_clock" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:textAppearance="@android:style/TextAppearance.Material.Notification.Title"
+        android:fontFamily="sans-serif-medium" android:textSize="27sp" android:fontFeatureSettings="tnum"
+        android:includeFontPadding="false" android:maxLines="1" android:visibility="gone" />
+</LinearLayout>

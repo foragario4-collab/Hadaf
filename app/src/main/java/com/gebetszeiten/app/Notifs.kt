@@ -71,14 +71,11 @@ object Notifs {
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
 
-    fun doneAction(ctx: Context, id: Int): Notification.Action {
-        val pi = PendingIntent.getBroadcast(
-            ctx, 1000 + id,
-            Intent(ctx, AlarmReceiver::class.java).setAction(ACTION_DONE).putExtra("id", id),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        return Notification.Action.Builder(null, t("n_prayed"), pi).build()
-    }
+    fun donePi(ctx: Context, id: Int): PendingIntent = PendingIntent.getBroadcast(
+        ctx, 1000 + id,
+        Intent(ctx, AlarmReceiver::class.java).setAction(ACTION_DONE).putExtra("id", id),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
 
     fun prayerTitle(ev: Ev) = "${ev.title} · ${Fmt.time(ev.at)}"
 
@@ -101,7 +98,12 @@ object Notifs {
             .setCategory(Notification.CATEGORY_REMINDER)
             .setWhen(ev.at)
             .setShowWhen(true)
-        if (ev.kind.prayer) b.addAction(doneAction(ctx, id))
+        plain(
+            ctx, b, Card(
+                ev.title, prayerText(ev), clock = Fmt.time(ev.at), subInBig = true,
+                buttons = if (ev.kind.prayer) listOf(prayedLabel() to donePi(ctx, id)) else emptyList()
+            )
+        )
         return b.build()
     }
 
@@ -144,6 +146,7 @@ object Notifs {
             .setContentIntent(openApp(ctx))
             .setAutoCancel(true)
             .setTimeoutAfter((ev.at - System.currentTimeMillis()).coerceAtLeast(60_000L))
+            .also { plain(ctx, it, Card(ev.title, t("at_time", Fmt.time(ev.at)), until = ev.at, subInBig = true)) }
             .build()
         nm.notify(remindId(ev.kind), n)
     }
@@ -368,12 +371,93 @@ object Notifs {
     const val ACTION_PRAYED = "com.gebetszeiten.app.PRAYED"
 
     /** Knopf „Gebetet ✓“: hakt das laufende Gebet ab (bis zum nächsten Gebet). */
-    fun prayedAction(ctx: Context, at: Long): Notification.Action {
-        val pi = PendingIntent.getBroadcast(
-            ctx, 1300, Intent(ctx, AlarmReceiver::class.java).setAction(ACTION_PRAYED).putExtra("at", at),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        return Notification.Action.Builder(null, t("n_prayed_check"), pi).build()
+    fun prayedAction(ctx: Context, at: Long): Notification.Action =
+        Notification.Action.Builder(null, t("n_prayed_check"), prayedPi(ctx, at)).build()
+
+    fun prayedPi(ctx: Context, at: Long): PendingIntent = PendingIntent.getBroadcast(
+        ctx, 1300, Intent(ctx, AlarmReceiver::class.java).setAction(ACTION_PRAYED).putExtra("at", at),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+
+    /** „✓  Gebetet“ für den runden Knopf */
+    fun prayedLabel(): String = "✓  " + t("n_prayed").replace("✓", "").trim()
+
+    // ---------- Eigenes Aussehen der Mitteilungen (Entwurf A „Klar“) ----------
+
+    /**
+     * Inhalt einer Mitteilung im Hadaf-Aussehen. [until] = laufender Countdown bis dahin, sonst steht rechts [clock].
+     * [from] > 0: Balken von dort bis [until] mit [left] und [right] darunter.
+     */
+    class Card(
+        val name: String, val sub: String, val until: Long = 0L, val clock: String = "", val from: Long = 0L,
+        val color: Int = ACCENT, val left: String = "", val right: String = "",
+        val buttons: List<Pair<String, PendingIntent>> = emptyList(), val subInBig: Boolean = false
+    )
+
+    private fun fill(ctx: Context, c: Card, big: Boolean, timeSp: Float): android.widget.RemoteViews {
+        val now = System.currentTimeMillis()
+        val show = android.view.View.VISIBLE
+        val gone = android.view.View.GONE
+        val rv = android.widget.RemoteViews(ctx.packageName, if (big) R.layout.notif_a_big else R.layout.notif_a_small)
+        rv.setTextViewText(R.id.a_name, c.name)
+        rv.setTextViewText(R.id.a_sub, c.sub)
+        rv.setViewVisibility(R.id.a_sub, if (c.sub.isNotEmpty() && (!big || c.subInBig)) show else gone)
+        if (c.until > 0L) {
+            // zählt von selbst jede Sekunde herunter
+            rv.setChronometer(R.id.a_time, android.os.SystemClock.elapsedRealtime() + (c.until - now), null, true)
+            rv.setChronometerCountDown(R.id.a_time, true)
+        }
+        rv.setViewVisibility(R.id.a_time, if (c.until > 0L) show else gone)
+        rv.setTextViewText(R.id.a_clock, c.clock)
+        rv.setViewVisibility(R.id.a_clock, if (c.until <= 0L && c.clock.isNotEmpty()) show else gone)
+        rv.setTextViewTextSize(R.id.a_time, android.util.TypedValue.COMPLEX_UNIT_SP, timeSp)
+        rv.setTextViewTextSize(R.id.a_clock, android.util.TypedValue.COMPLEX_UNIT_SP, timeSp)
+        if (!big) return rv
+        val bar = c.from > 0L && c.until > c.from
+        rv.setViewVisibility(R.id.a_track, if (bar) show else gone)
+        if (bar) {
+            rv.setProgressBar(R.id.a_bar, 1000, ((now - c.from) * 1000 / (c.until - c.from)).toInt().coerceIn(20, 1000), false)
+            if (Build.VERSION.SDK_INT >= 31) rv.setColorStateList(R.id.a_bar, "setProgressTintList", android.content.res.ColorStateList.valueOf(c.color))
+            rv.setTextViewText(R.id.a_left, c.left)
+            rv.setTextViewText(R.id.a_right, c.right)
+        }
+        rv.setViewVisibility(R.id.a_btns, if (c.buttons.isEmpty()) gone else show)
+        listOf(R.id.a_b1, R.id.a_b2).forEachIndexed { i, id ->
+            val x = c.buttons.getOrNull(i)
+            rv.setViewVisibility(id, if (x == null) gone else show)
+            if (x != null) {
+                rv.setTextViewText(id, x.first)
+                rv.setOnClickPendingIntent(id, x.second)
+            }
+        }
+        return rv
+    }
+
+    private fun dress(ctx: Context, b: Notification.Builder, c: Card, smallSp: Float) {
+        b.setStyle(Notification.DecoratedCustomViewStyle())
+        b.setCustomContentView(fill(ctx, c, false, smallSp))
+        b.setCustomBigContentView(fill(ctx, c, true, 42f))
+        b.setCustomHeadsUpContentView(fill(ctx, c, false, smallSp))
+        // Zeit und Knöpfe stehen schon im eigenen Aussehen
+        b.setUsesChronometer(false).setShowWhen(false)
+        b.setActions()
+    }
+
+    /** Einmalige Mitteilung (Gebetszeit, Erinnerung, Adhan). */
+    fun plain(ctx: Context, b: Notification.Builder, c: Card) = dress(ctx, b, c, 27f)
+
+    /**
+     * Laufende Mitteilung. Mit der Pille in der Statusleiste erlaubt Android kein eigenes Aussehen –
+     * dann gilt es nur am Sperrbildschirm (große Zeit) und sonst die Android-Darstellung.
+     */
+    fun card(ctx: Context, b: Notification.Builder, c: Card) {
+        bigOff(ctx)
+        val on = try { ctx.getSystemService(android.os.PowerManager::class.java)?.isInteractive != false } catch (e: Exception) { true }
+        val locked = try { ctx.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked != false } catch (e: Exception) { true }
+        val bigLock = Prefs.bigNotif && locked
+        if (Prefs.pillStyle == 0 && !(bigLock && on)) return
+        dress(ctx, b, c, if (bigLock) 38f else 27f)
+        b.addExtras(Bundle().apply { putBoolean("android.requestPromotedOngoing", false) })
     }
 
     /** Ramadan heute? Liefert den Fastentag (1–30) oder null. */
@@ -419,14 +503,16 @@ object Notifs {
                 .setContentText(t("at_time", Fmt.time(ev.at)) + " · " + t("n_fast_day", rDay!!) + " · " + t("n_suhur_was", Fmt.time(f0)))
             applyRich(
                 b, listOf(Seg(mins, 0xFFFFB38A.toInt())), pts, ((now - f0) / 60_000L).toInt(),
-                Ic.glyph("moon", 0xFFFFE6B8.toInt(), 0xFF2B2F6E.toInt()),
-                Ic.letter("S", 0xFF2A3260.toInt(), 0xFFFFFFFF.toInt()),
-                Ic.letter("I", 0xFFE8875E.toInt(), 0xFFFFFFFF.toInt()),
+                null, null, null,
                 t("c_IFTAR") + " " + chipTime(ev.at - now)
             )
-            b.setLargeIcon(countdownIcon(t("c_IFTAR"), ev.at - now, (now - f0).toFloat() / (ev.at - f0).toFloat().coerceAtLeast(1f), 0xFFFFB38A.toInt()))
             textIcon(ctx, b, t("c_IFTAR") + " " + chipTime(ev.at - now))
-            if (Prefs.bigNotif) bigView(ctx, b, t("w_x_in", t("c_IFTAR")), ev.at - now) else bigOff(ctx)
+            card(
+                ctx, b, Card(
+                    t("c_IFTAR"), t("at_time", Fmt.time(ev.at)) + " · " + t("n_fast_day", rDay), until = ev.at, from = f0, color = 0xFFFFB38A.toInt(),
+                    left = t("n_suhur_was", Fmt.time(f0)), right = t("c_IFTAR") + " " + Fmt.time(ev.at)
+                )
+            )
             return b.build()
         }
         val col = if (night) 0xFF8F8BF0.toInt() else if (ev.kind == Kind.SUNRISE) 0xFFFFC94D.toInt() else 0xFF4FD6BC.toInt()
@@ -442,72 +528,20 @@ object Notifs {
         val mins = ((ev.at - start) / 60_000L).toInt().coerceAtLeast(1)
         applyRich(
             b, listOf(Seg(mins, col)), emptyList(), ((now - start) / 60_000L).toInt(),
-            if (night) Ic.glyph("moon", 0xFFE8ECFF.toInt(), 0xFF2B2F6E.toInt()) else Ic.glyph("mosque", 0xFFE1F5EE.toInt(), 0xFF0B8F7A.toInt()),
-            cur?.let { letterFor(it) }, letterFor(ev),
+            null, null, null,
             chipText(ev, ev.at - now)
         )
         if (cur != null && cur.kind.prayer && !prayed) b.addAction(prayedAction(ctx, cur.at))
-        b.setLargeIcon(countdownIcon(WidgetPainter.short(ev), ev.at - now, (now - start).toFloat() / (ev.at - start).toFloat().coerceAtLeast(1f), col))
-        // Sperrbildschirm: große Zeit (eigenes Layout); entsperrt und im Always-on: dieser alte Zustand mit Pille
         textIcon(ctx, b, chipText(ev, ev.at - now))
-        if (Prefs.bigNotif) bigView(ctx, b, t("w_x_in", ev.title), ev.at - now) else bigOff(ctx)
+        card(
+            ctx, b, Card(
+                ev.title, t("at_time", Fmt.time(ev.at)), until = ev.at, from = start, color = col,
+                left = cur?.let { if (prayed) t("n_prayed_done", it.title) else it.title + " " + Fmt.time(it.at) } ?: "",
+                right = ev.title + " " + Fmt.time(ev.at),
+                buttons = if (cur != null && cur.kind.prayer && !prayed) listOf(prayedLabel() to prayedPi(ctx, cur.at)) else emptyList()
+            )
+        )
         return b.build()
-    }
-
-    /**
-     * Große Zeit wie im Entwurf: eigenes Layout (Android erlaubt große Schrift nur so).
-     * Dafür ist es keine Live-Mitteilung mehr (kein Chip, auf dem Always-on-Display nur als Symbol).
-     */
-    fun bigView(ctx: Context, b: Notification.Builder, label: String, msLeft: Long) {
-        // Große Zeit nur auf dem Sperrbildschirm. Bildschirm aus (Always-on) oder entsperrt:
-        // normale Live-Mitteilung – nur die zeigt Android im AOD und als Pille in der Statusleiste.
-        val on = try { ctx.getSystemService(android.os.PowerManager::class.java)?.isInteractive != false } catch (e: Exception) { true }
-        val locked = try { ctx.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked != false } catch (e: Exception) { true }
-        val mins = ((msLeft + 59_999L) / 60_000L).coerceAtLeast(0)
-        val time = if (mins >= 60) "${mins / 60}:${"%02d".format(mins % 60)}" else "$mins Min"
-        val rv = android.widget.RemoteViews(ctx.packageName, R.layout.notif_live_big)
-        rv.setTextViewText(R.id.nl_label, label)
-        rv.setTextViewText(R.id.nl_time, time)
-        val nm = ctx.getSystemService(NotificationManager::class.java)
-        if (!on || !locked) {
-            // Entsperrt: zusätzlich eine eigene Mitteilung mit großer Zeit (beim Herunterziehen sichtbar)
-            // Entsperrt: nur die echte Live-Mitteilung (Pille oben). Eine zweite Mitteilung hat die Pille verdrängt.
-            if (false && on && Build.VERSION.SDK_INT >= 36) {
-              try {
-                // Eigener „stiller“ Kanal: kein zusätzlicher Punkt oben in der Statusleiste,
-                // und Android bündelt sie nicht mit der Live-Mitteilung (andere Rubrik)
-                nm?.createNotificationChannel(NotificationChannel(CH_BIG, t("big_notif"), NotificationManager.IMPORTANCE_LOW).apply {
-                    setShowBadge(false); setSound(null, null); enableVibration(false)
-                })
-                val n = Notification.Builder(ctx, CH_BIG)
-                    .setSmallIcon(R.drawable.ic_live_dot)
-                    .setContentIntent(openApp(ctx))
-                    .setOngoing(true)
-                    .setOnlyAlertOnce(true)
-                    .setShowWhen(false)
-                    .setLocalOnly(true)
-                    .setCategory(Notification.CATEGORY_STATUS)
-                    .setVisibility(Notification.VISIBILITY_PUBLIC)
-                    .setContentTitle(label + " " + time)
-                    .setStyle(Notification.DecoratedCustomViewStyle())
-                    .setCustomContentView(rv)
-                    .setCustomBigContentView(rv)
-                    .addExtras(Bundle().apply { putBoolean("android.requestPromotedOngoing", false) })
-                    .build()
-                nm?.notify(BIG_ID, n)
-              } catch (e: Exception) {
-              }
-            } else {
-                bigOff(ctx)
-            }
-            return
-        }
-        bigOff(ctx)
-        b.setStyle(Notification.DecoratedCustomViewStyle())
-        b.setCustomContentView(rv)
-        b.setCustomBigContentView(rv)
-        b.setCustomHeadsUpContentView(rv)
-        b.addExtras(Bundle().apply { putBoolean("android.requestPromotedOngoing", false) })
     }
 
     /** „Asr in 1:39“ – die Zeit groß und fett (Std:Min). */

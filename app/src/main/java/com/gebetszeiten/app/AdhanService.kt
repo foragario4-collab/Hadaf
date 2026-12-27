@@ -107,9 +107,14 @@ class AdhanService : Service() {
             .setContentText(text)
             .setContentIntent(open)
             .setCategory(Notification.CATEGORY_ALARM)
-        if (playing) b.addAction(Notification.Action.Builder(null, t("n_stop_adhan"), stopPi).build())
+        Notifs.plain(this, b, card(if (playing) listOf(t("n_stop_adhan") to stopPi) else emptyList()))
         return b.build()
     }
+
+    /** Titel ist „Fajr · 06:09“: Name links, Uhrzeit groß */
+    private fun card(buttons: List<Pair<String, PendingIntent>>) = Notifs.Card(
+        title.substringBefore(" · "), text, clock = title.substringAfter(" · ", ""), subInBig = true, buttons = buttons
+    )
 
     private fun finishPlayback() {
         player?.release()
@@ -132,7 +137,7 @@ class AdhanService : Service() {
                         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                     )
                 )
-                .addAction(Notifs.doneAction(this, id))
+            Notifs.plain(this, b, card(listOf(Notifs.prayedLabel() to Notifs.donePi(this, id))))
             nm?.notify(id, b.build())
         }
         kindOrdinal = -1

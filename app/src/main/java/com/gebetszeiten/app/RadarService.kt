@@ -300,6 +300,7 @@ class RadarService : Service(), LocationListener {
             .setCategory(Notification.CATEGORY_PROGRESS)  // wie die Live-Anzeige, die in der Statusleiste erscheint
             .addExtras(extras)
         val live16 = !custom && Build.VERSION.SDK_INT >= 36
+        var routeStart: PendingIntent? = null
         routeUri?.let { uri ->
             // Ab Android 16 startet „Route starten“ die Navigation direkt (wie im Widget)
             val routePi = if (live16) PendingIntent.getActivity(
@@ -309,6 +310,7 @@ class RadarService : Service(), LocationListener {
                 this, 12, Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
+            routeStart = routePi
             // Im Hadaf-Design sind die Knöpfe Teil der Gestaltung – keine zusätzlichen Android-Knöpfe darunter
             if (!custom) b.addAction(Notification.Action.Builder(null, if (live16) t("n_route_start") else t("route"), routePi).build())
         }
@@ -319,6 +321,7 @@ class RadarService : Service(), LocationListener {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val curPrayer = evs.lastOrNull { it.kind.prayer && it.at <= now }
+        val done = curPrayer?.takeIf { Prefs.prayedAt != it.at }?.let { Notifs.prayedLabel() to Notifs.prayedPi(this, it.at) }
         if (live16) {
             if (curPrayer != null && Prefs.prayedAt != curPrayer.at) b.addAction(Notifs.prayedAction(this, curPrayer.at))
         } else if (!custom) b.addAction(Notification.Action.Builder(null, t("other_mosque"), mapPi).build())
@@ -367,12 +370,17 @@ class RadarService : Service(), LocationListener {
             b.setShowWhen(false).setUsesChronometer(false)
             b.setContentText(null)
             b.setStyle(null)
-            if (Prefs.bigNotif) {
-                if (leave > now) Notifs.bigView(this, b, t("n_leave_in", "").trim(), leave - now)
-                else Notifs.bigView(this, b, t("w_x_in", tLabel), eTarget - now)
-            } else Notifs.bigOff(this)
             Notifs.setChip(b, if (leave > now) t("c_leave") + " " + Fmt.time(leave) else Notifs.chipText(next, next.at - now))
             Notifs.textIcon(this, b, if (leave > now) t("c_leave") + " " + Fmt.time(leave) else Notifs.chipText(next, next.at - now))
+            Notifs.card(
+                this, b, Notifs.Card(
+                    if (leave > now) t("n_leave_in", "").trim() else t("w_x_in", tLabel), eName,
+                    until = if (leave > now) leave else eTarget, from = startAt,
+                    color = if (leave > now) 0xFF4FD6BC.toInt() else 0xFFFFA94D.toInt(),
+                    left = eName, right = tLabel + " " + Fmt.time(eTarget),
+                    buttons = listOfNotNull(routeStart?.let { t("n_route_start") to it }, done)
+                )
+            )
         } else if (live16 && !gpsOff) {
             // Keine Moschee in der Nähe oder Gebet verpasst: gleich schlicht wie die normale Live-Anzeige –
             // „Asr in 1:39“, am Sperrbildschirm groß, im Always-on-Display als Live-Balken
@@ -381,9 +389,20 @@ class RadarService : Service(), LocationListener {
             b.setShowWhen(false).setUsesChronometer(false)
             b.setContentText(null)
             b.setStyle(null)
-            if (Prefs.bigNotif) Notifs.bigView(this, b, label, next.at - now) else Notifs.bigOff(this)
             Notifs.setChip(b, Notifs.chipText(next, next.at - now))
             Notifs.textIcon(this, b, Notifs.chipText(next, next.at - now))
+            Notifs.card(
+                this, b, Notifs.Card(
+                    next.title, t("at_time", Fmt.time(next.at)), until = next.at, from = prevAt,
+                    color = when (next.kind) {
+                        Kind.MIDNIGHT, Kind.LAST_THIRD, Kind.FAJR -> 0xFF8F8BF0.toInt()
+                        Kind.SUNRISE -> 0xFFFFC94D.toInt()
+                        else -> 0xFF4FD6BC.toInt()
+                    },
+                    left = prev?.let { it.title + " " + Fmt.time(it.at) } ?: "", right = next.title + " " + Fmt.time(next.at),
+                    buttons = listOfNotNull(done)
+                )
+            )
         } else {
             Notifs.bigOff(this)
             Notifs.applyLiveStyle(b, pct, Notifs.chipText(next, next.at - now))
