@@ -34,28 +34,44 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-/** Wecker-Lautstärke beim Läuten: mindestens 70 %, danach wieder wie vorher. */
-internal class AlarmVolume(private val ctx: Context) {
+/**
+ * Eigene Lautstärke des Weckers ([percent], in der App eingestellt), egal wie laut das Handy steht:
+ * gilt nur solange er läutet, bleibt dabei auch bei den Lautstärketasten fest und wird danach zurückgestellt.
+ */
+internal class AlarmVolume(private val ctx: Context, private val percent: Int) {
     private var before = -1
+    private val handler = Handler(Looper.getMainLooper())
+    private val am = ctx.getSystemService(AudioManager::class.java)
+    private val max = (am?.getStreamMaxVolume(AudioManager.STREAM_ALARM) ?: 7).coerceAtLeast(1)
+    private val exact = max * percent.coerceIn(1, 100) / 100f
+    private val step = Math.ceil(exact.toDouble()).toInt().coerceIn(1, max)
 
-    fun raise() {
+    /** Feinabstimmung zwischen zwei Stufen des Handys. */
+    val gain: Float = (exact / step).coerceIn(0.1f, 1f)
+
+    private val keep = object : Runnable {
+        override fun run() {
+            set(step)
+            handler.postDelayed(this, 700L)
+        }
+    }
+
+    private fun set(v: Int) {
         try {
-            val am = ctx.getSystemService(AudioManager::class.java) ?: return
-            val cur = am.getStreamVolume(AudioManager.STREAM_ALARM)
-            val want = Math.ceil(am.getStreamMaxVolume(AudioManager.STREAM_ALARM) * 0.7).toInt()
-            if (cur >= want) return
-            if (before < 0) before = cur
-            am.setStreamVolume(AudioManager.STREAM_ALARM, want, 0)
+            if (am != null && am.getStreamVolume(AudioManager.STREAM_ALARM) != v) am.setStreamVolume(AudioManager.STREAM_ALARM, v, 0)
         } catch (e: Exception) {
         }
     }
 
+    fun hold() {
+        if (before < 0) before = am?.getStreamVolume(AudioManager.STREAM_ALARM) ?: -1
+        handler.removeCallbacks(keep)
+        keep.run()
+    }
+
     fun restore() {
-        if (before < 0) return
-        try {
-            ctx.getSystemService(AudioManager::class.java)?.setStreamVolume(AudioManager.STREAM_ALARM, before, 0)
-        } catch (e: Exception) {
-        }
+        handler.removeCallbacks(keep)
+        if (before >= 0) set(before)
         before = -1
     }
 }
@@ -81,9 +97,9 @@ object LockedWecker {
             val text = rings.take(80).joinToString("\n") { "${it.at}|${it.ev.title}|${it.end.title} ${Fmt.time(it.end.at)}" }
             val sp = store(ctx)
             val snooze = t("wk_snooze")
-            if (sp.getString("rings", "") == text && sp.getString("snooze", "") == snooze) return
+            if (sp.getString("rings", "") == text && sp.getString("snooze", "") == snooze && sp.getInt("vol", 0) == Prefs.weckerVol) return
             sp.edit().putString("rings", text).putString("wk", t("wk")).putString("snooze", snooze)
-                .putBoolean("h24", Prefs.use24).apply()
+                .putBoolean("h24", Prefs.use24).putInt("vol", Prefs.weckerVol).apply()
         } catch (e: Exception) {
         }
     }
@@ -159,7 +175,7 @@ class LockedWeckerService : Service() {
     private var player: MediaPlayer? = null
     private var vib: Vibrator? = null
     private var wake: PowerManager.WakeLock? = null
-    private val volume by lazy { AlarmVolume(this) }
+    private val volume by lazy { AlarmVolume(this, LockedWecker.store(this).getInt("vol", 80)) }
     private val handler = Handler(Looper.getMainLooper())
     private val quiet = Runnable { stopSelf() }
 
@@ -203,7 +219,7 @@ class LockedWeckerService : Service() {
             wake?.acquire(4 * 60_000L)
         } catch (e: Exception) {
         }
-        volume.raise()
+        volume.hold()
         val aa = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
         player?.release()
@@ -213,6 +229,7 @@ class LockedWeckerService : Service() {
             mp.setAudioAttributes(aa)
             mp.setDataSource(this, Uri.parse("android.resource://$packageName/raw/ton_gong"))
             mp.isLooping = true
+            mp.setVolume(volume.gain, volume.gain)
             mp.prepare()
             mp.start()
             player = mp

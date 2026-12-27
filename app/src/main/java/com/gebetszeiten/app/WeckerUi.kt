@@ -2,7 +2,6 @@ package com.gebetszeiten.app
 
 import android.content.Context
 import android.content.Intent
-import android.media.AudioManager
 import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Bundle
@@ -54,6 +53,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -89,6 +90,7 @@ internal fun WeckerList(open: (Kind) -> Unit) {
             }
         }
     }
+    WeckerVolume(Wecker.KINDS.firstOrNull { Prefs.weckerOn(it) } ?: Kind.FAJR)
     WeckerHints(ctx)
     val log = Wecker.log()
     if (log.isNotEmpty()) Section(t("wk_log")) {
@@ -109,24 +111,113 @@ internal fun WeckerList(open: (Kind) -> Unit) {
     }
 }
 
-/** Nur wenn etwas das Läuten verhindern würde: Lautstärke auf 0 oder Vollbild nicht erlaubt. */
+/** Lautstärke des Weckers, unabhängig vom Handy. Beim Loslassen spielt kurz der Weckton in dieser Lautstärke. */
+@Composable
+private fun WeckerVolume(kind: Kind) {
+    val ctx = LocalContext.current
+    val p = LocalPal.current
+    var value by remember { mutableIntStateOf(Prefs.weckerVol) }
+    var sample by remember { mutableIntStateOf(0) }
+    LaunchedEffect(sample) {
+        if (sample == 0 || Wecker.ringing != null) return@LaunchedEffect
+        val vol = AlarmVolume(ctx, Prefs.weckerVol)
+        val mp = MediaPlayer()
+        try {
+            mp.setAudioAttributes(
+                android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_ALARM)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+            )
+            mp.setDataSource(ctx, Wecker.toneUri(ctx, kind) ?: Notifs.toneUri(ctx, "ton_gong"))
+            mp.isLooping = true
+            mp.setVolume(vol.gain, vol.gain)
+            mp.prepare()
+            vol.hold()
+            mp.start()
+            // läutet inzwischen der echte Wecker, sofort Platz machen
+            var n = 0
+            while (n < 30 && Wecker.ringing == null) {
+                delay(100)
+                n++
+            }
+        } catch (e: java.io.IOException) {
+        } catch (e: IllegalStateException) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+        } catch (e: SecurityException) {
+        } finally {
+            mp.release()
+            vol.restore()
+        }
+    }
+    Section("", footer = t("wk_volume_sub")) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Txt(t("wk_volume"), 17, maxLines = 1, modifier = Modifier.weight(1f))
+                Txt("$value %", 16, color = p.sub, maxLines = 1)
+            }
+            Spacer(Modifier.height(4.dp))
+            VolumeSlider(value, 10, 100, onChange = { value = it }) {
+                Prefs.weckerVol = value
+                Wecker.schedule(ctx)
+                sample++
+            }
+        }
+    }
+}
+
+/** Regler über die ganze Breite: ziehen oder antippen, stufenlos in 1-%-Schritten. */
+@Composable
+private fun VolumeSlider(value: Int, min: Int, max: Int, onChange: (Int) -> Unit, onDone: () -> Unit) {
+    val p = LocalPal.current
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val change by rememberUpdatedState(onChange)
+    val done by rememberUpdatedState(onDone)
+    fun at(x: Float, width: Float, knob: Float): Int {
+        val f = ((x - knob) / (width - 2 * knob).coerceAtLeast(1f)).coerceIn(0f, 1f)
+        return Math.round(min + (max - min) * (if (rtl) 1f - f else f))
+    }
+    androidx.compose.foundation.Canvas(
+        Modifier.fillMaxWidth().height(44.dp)
+            .pointerInput(rtl) {
+                detectTapGestures { change(at(it.x, size.width.toFloat(), 14.dp.toPx())); done() }
+            }
+            .pointerInput(rtl) {
+                detectHorizontalDragGestures(
+                    onDragStart = { change(at(it.x, size.width.toFloat(), 14.dp.toPx())) },
+                    onDragEnd = { done() }, onDragCancel = { done() }
+                ) { c, _ ->
+                    c.consume()
+                    change(at(c.position.x, size.width.toFloat(), 14.dp.toPx()))
+                }
+            }
+    ) {
+        val k = 14.dp.toPx()
+        val y = size.height / 2
+        val f = (value - min).toFloat() / (max - min)
+        val x = k + (size.width - 2 * k) * (if (rtl) 1f - f else f)
+        val from = if (rtl) size.width - k else k
+        val w = 6.dp.toPx()
+        val round = androidx.compose.ui.graphics.StrokeCap.Round
+        drawLine(p.fill, Offset(k, y), Offset(size.width - k, y), w, round)
+        drawLine(p.accent, Offset(from, y), Offset(x, y), w, round)
+        drawCircle(Color.Black.copy(alpha = 0.18f), k, Offset(x, y + 1.dp.toPx()))
+        drawCircle(Color.White, k - 1.dp.toPx(), Offset(x, y))
+    }
+}
+
+/** Nur wenn etwas das Läuten verhindern würde: „Bitte nicht stören“ komplett oder Vollbild nicht erlaubt. */
 @Composable
 private fun WeckerHints(ctx: Context) {
-    val silent = ctx.getSystemService(AudioManager::class.java)?.getStreamVolume(AudioManager.STREAM_ALARM) == 0
     val full = Wecker.canFullScreen(ctx)
     // „Bitte nicht stören“ in der Stufe „Lautlos komplett“ sperrt auch Wecker
     val dnd = ctx.getSystemService(android.app.NotificationManager::class.java)?.currentInterruptionFilter ==
         android.app.NotificationManager.INTERRUPTION_FILTER_NONE
     val red = badColor(LocalPal.current)
-    if (!silent && full && !dnd) return
+    if (full && !dnd) return
     Section("") {
-        if (silent) ButtonRow(t("wk_vol"), first = true, color = red) {
-            try { ctx.startActivity(Intent(Settings.ACTION_SOUND_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { }
-        }
-        if (dnd) ButtonRow(t("wk_dnd"), first = !silent, color = red) {
+        if (dnd) ButtonRow(t("wk_dnd"), first = true, color = red) {
             try { ctx.startActivity(Intent("android.settings.ZEN_MODE_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { }
         }
-        if (!full) ButtonRow(t("wk_fsi"), first = !silent && !dnd, color = red) {
+        if (!full) ButtonRow(t("wk_fsi"), first = !dnd, color = red) {
             try {
                 ctx.startActivity(
                     Intent("android.settings.MANAGE_APP_USE_FULL_SCREEN_INTENT", Uri.parse("package:" + ctx.packageName))
@@ -247,6 +338,7 @@ internal fun WeckerEditor(kind: Kind) {
         ToggleRow(t("wk_vib"), Prefs.weckerVib(kind)) { Prefs.setWeckerVib(kind, it) }
     }
 
+    WeckerVolume(kind)
     WeckerHints(ctx)
     Section("") {
         ButtonRow(t("wk_test"), first = true) {

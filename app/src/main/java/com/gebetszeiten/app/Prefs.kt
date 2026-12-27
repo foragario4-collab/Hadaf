@@ -187,6 +187,11 @@ object Prefs {
     fun prayedOf(k: Kind): Long = sp.getLong("prayed_${k.name}", 0L)
     fun setPrayedOf(k: Kind, v: Long) = edit { putLong("prayed_${k.name}", v) }
 
+    /** Eigene Lautstärke des Gebetsweckers in Prozent, unabhängig von der des Handys */
+    var weckerVol: Int
+        get() = sp.getInt("wk_volume", 80)
+        set(v) = edit { putInt("wk_volume", v.coerceIn(10, 100)) }
+
     /** Verlauf der letzten Läut-Zeiten (Zeit|Gebet|wodurch still) */
     var weckerLog: String
         get() = sp.getString("wk_log", null) ?: ""

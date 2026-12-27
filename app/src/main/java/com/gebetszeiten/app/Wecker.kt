@@ -384,7 +384,7 @@ class WeckerService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     // Geht der Bildschirm aus (von selbst, in der Tasche, Ein-/Aus-Taste), läutet er weiter
     private val timeout = Runnable { Wecker.snooze(this, "none") }
-    private val volume by lazy { AlarmVolume(this) }
+    private var volume: AlarmVolume? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -419,7 +419,8 @@ class WeckerService : Service() {
         }
         // liegt die dunkle Seite offen, macht sie dem Weckbildschirm Platz
         AodActivity.toWecker()
-        volume.raise()
+        volume?.restore()
+        volume = AlarmVolume(this, Prefs.weckerVol).also { it.hold() }
         play(r.ev.kind)
         vibrator?.cancel()
         if (Prefs.weckerVib(r.ev.kind)) vibrate()
@@ -448,6 +449,7 @@ class WeckerService : Service() {
                 )
                 mp.setDataSource(this, uri)
                 mp.isLooping = true
+                volume?.let { mp.setVolume(it.gain, it.gain) }
                 // bricht der Ton mitten im Läuten ab: mit dem Gong weiter
                 mp.setOnErrorListener { _, _, _ -> if (!onlyGong) play(kind, true); true }
                 mp.prepare()
@@ -478,7 +480,7 @@ class WeckerService : Service() {
         player?.release()
         player = null
         vibrator?.cancel()
-        volume.restore()
+        volume?.restore()
         try { wake?.let { if (it.isHeld) it.release() } } catch (e: Exception) { }
         super.onDestroy()
     }
