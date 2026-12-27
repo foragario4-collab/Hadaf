@@ -90,6 +90,23 @@ internal fun WeckerList(open: (Kind) -> Unit) {
         }
     }
     WeckerHints(ctx)
+    val log = Wecker.log()
+    if (log.isNotEmpty()) Section(t("wk_log")) {
+        log.forEachIndexed { i, r ->
+            RowBase(i == 0) {
+                LabelCol(r.kind.label, java.time.Instant.ofEpochMilli(r.at).atZone(Times.zone()).format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.")) + " · " + Fmt.time(r.at))
+                Txt(
+                    when (r.how) {
+                        "snooze" -> t("wk_snooze")
+                        "awake" -> t("wk_awake")
+                        "prayed" -> t("wk_l_prayed")
+                        "none" -> t("wk_l_none")
+                        else -> t("wk_l_ring")
+                    }, 15, color = LocalPal.current.sub, maxLines = 1
+                )
+            }
+        }
+    }
 }
 
 /** Nur wenn etwas das Läuten verhindern würde: Lautstärke auf 0 oder Vollbild nicht erlaubt. */
@@ -97,13 +114,19 @@ internal fun WeckerList(open: (Kind) -> Unit) {
 private fun WeckerHints(ctx: Context) {
     val silent = ctx.getSystemService(AudioManager::class.java)?.getStreamVolume(AudioManager.STREAM_ALARM) == 0
     val full = Wecker.canFullScreen(ctx)
+    // „Bitte nicht stören“ in der Stufe „Lautlos komplett“ sperrt auch Wecker
+    val dnd = ctx.getSystemService(android.app.NotificationManager::class.java)?.currentInterruptionFilter ==
+        android.app.NotificationManager.INTERRUPTION_FILTER_NONE
     val red = badColor(LocalPal.current)
-    if (!silent && full) return
+    if (!silent && full && !dnd) return
     Section("") {
         if (silent) ButtonRow(t("wk_vol"), first = true, color = red) {
             try { ctx.startActivity(Intent(Settings.ACTION_SOUND_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { }
         }
-        if (!full) ButtonRow(t("wk_fsi"), first = !silent, color = red) {
+        if (dnd) ButtonRow(t("wk_dnd"), first = !silent, color = red) {
+            try { ctx.startActivity(Intent("android.settings.ZEN_MODE_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { }
+        }
+        if (!full) ButtonRow(t("wk_fsi"), first = !silent && !dnd, color = red) {
             try {
                 ctx.startActivity(
                     Intent("android.settings.MANAGE_APP_USE_FULL_SCREEN_INTENT", Uri.parse("package:" + ctx.packageName))

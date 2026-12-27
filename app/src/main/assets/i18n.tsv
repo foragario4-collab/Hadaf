@@ -680,3 +680,8 @@ prayed_off	Wecker läutet heute nicht mehr	Alarm won’t ring today	Alarm bugün
 prayed_from	Abhaken geht ab {0}	Available from {0}	{0} itibarıyla işaretlenir	Moguće od {0}	Moguće od {0}	E mundur nga {0}	Possible dès {0}	Доступно с {0}	Доступно с {0}	{0} 起可标记	متاح من {0}
 now_up	Jetzt	Now	Şimdi	Sada	Sada	Tani	Maintenant	Сейчас	ХӀинца	现在	الآن
 now_until	noch bis {0} um {1}	until {0} at {1}	{0} vaktine kadar ({1})	još do: {0} u {1}	još do: {0} u {1}	deri në {0} në {1}	jusqu’à {0} à {1}	до: {0} в {1}	до: {0} в {1}	直到{0} {1}	حتى {0} في {1}
+wk_log	Zuletzt geläutet	Recent rings	Son çalmalar	Posljednja zvonjenja	Poslednja zvonjenja	Zilet e fundit	Dernières sonneries	Последние звонки	Последние звонки	最近响铃	آخر الرنات
+wk_l_prayed	Gebetet	Prayed	Kılındı	Klanjano	Klanjano	U fal	Priée	Прочитано	Прочитано	已礼拜	صُلّيت
+wk_l_none	Keine Reaktion	No response	Yanıt yok	Bez reakcije	Bez reakcije	Pa reagim	Sans réponse	Без ответа	Без ответа	无响应	دون استجابة
+wk_l_ring	Geläutet	Rang	Çaldı	Zvonilo	Zvonilo	Ra	A sonné	Звонил	Звонил	已响铃	رنّ
+wk_dnd	„Bitte nicht stören“ sperrt den Wecker – ändern	Do Not Disturb blocks the alarm – change	Rahatsız Etme alarmı engelliyor – değiştir	„Ne uznemiravaj“ blokira alarm – promijeni	„Ne uznemiravaj“ blokira alarm – promeni	„Mos shqetëso“ bllokon alarmin – ndrysho	« Ne pas déranger » bloque l’alarme – modifier	«Не беспокоить» блокирует будильник – изменить	«Не беспокоить» блокирует будильник – изменить	勿扰模式阻止了闹钟 – 更改	«عدم الإزعاج» يمنع المنبّه – تغيير

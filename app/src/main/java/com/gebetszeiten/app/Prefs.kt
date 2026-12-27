@@ -187,6 +187,11 @@ object Prefs {
     fun prayedOf(k: Kind): Long = sp.getLong("prayed_${k.name}", 0L)
     fun setPrayedOf(k: Kind, v: Long) = edit { putLong("prayed_${k.name}", v) }
 
+    /** Verlauf der letzten Läut-Zeiten (Zeit|Gebet|wodurch still) */
+    var weckerLog: String
+        get() = sp.getString("wk_log", null) ?: ""
+        set(v) = edit { putString("wk_log", v) }
+
     /** Zuletzt geläutete Weckzeit */
     var weckerLast: Long
         get() = sp.getLong("wk_last", 0L)

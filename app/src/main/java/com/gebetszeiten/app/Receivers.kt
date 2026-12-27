@@ -38,8 +38,11 @@ class AlarmReceiver : BroadcastReceiver() {
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         Prefs.init(ctx)
+        // vor dem Entsperren kommt nur der einfache Wecker an die Reihe; ab hier wieder der normale
+        LockedWecker.handOver(ctx)
         Notifs.channels(ctx)
         Scheduler.reschedule(ctx)
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED || intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) Wecker.catchUp(ctx)
         Updater.scheduleAuto(ctx)
         if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
             Updater.notifyUpdated(ctx)

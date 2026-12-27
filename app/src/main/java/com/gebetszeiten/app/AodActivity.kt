@@ -41,6 +41,16 @@ class AodActivity : Activity() {
         fun allowed(ctx: Context): Boolean = Settings.canDrawOverlays(ctx) ||
             (Build.VERSION.SDK_INT < 34 || (ctx.getSystemService(NotificationManager::class.java)?.canUseFullScreenIntent() == true))
 
+        /** Der Wecker läutet: Weckbildschirm von hier aus öffnen (die Seite ist sichtbar, darf das also) und zugehen. */
+        fun toWecker() {
+            val a = current ?: return
+            try {
+                a.startActivity(Intent(a, WeckerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION))
+            } catch (e: Exception) {
+            }
+            a.finish()
+        }
+
         /** Wird von der Live-Anzeige/dem Radar bei Bildschirm an/aus aufgerufen */
         fun onScreen(ctx: Context, action: String?) {
             android.util.Log.i("HadafAod", "screen $action on=${Prefs.bigAod} vis=$visible sup=$suppressed")
@@ -56,7 +66,7 @@ class AodActivity : Activity() {
                     a.finish()
                     return
                 }
-                if (!Prefs.bigAod) return
+                if (!Prefs.bigAod || Wecker.ringing != null) return
                 if (suppressed) return
                 show(ctx)
             } catch (e: Exception) {
