@@ -172,7 +172,7 @@ object PillTest {
                 nm.cancel(Notifs.LIVE_ID)
                 val b = Notification.Builder(app, Notifs.CH_LIVE).setSmallIcon(R.drawable.ic_live_dot).setOngoing(true)
                     .setContentTitle("Q3").setStyle(Notification.DecoratedCustomViewStyle())
-                    .setCustomContentView(android.widget.RemoteViews(app.packageName, R.layout.notif_live_big))
+                    .setCustomContentView(android.widget.RemoteViews(app.packageName, R.layout.notif_a_small))
                 nm.notify(TEST_ID, b.build())
                 h.postDelayed({ nm.notify(TEST_ID, real("Q3")) }, 1200L)
             },
