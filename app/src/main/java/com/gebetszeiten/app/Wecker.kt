@@ -310,7 +310,7 @@ object Wecker {
         else -> t("tone_$id")
     }
 
-    fun toneUri(ctx: Context, kind: Kind): Uri? = when (val id = Prefs.weckerTone(kind)) {
+    fun toneUri(ctx: Context, kind: Kind, id: String = Prefs.weckerTone(kind)): Uri? = when (id) {
         "adhan" -> (if (kind == Kind.FAJR) Prefs.fajrAdhanUri ?: Prefs.adhanUri else Prefs.adhanUri ?: Prefs.fajrAdhanUri)?.let { Uri.parse(it) }
         "alarm" -> RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
         else -> Notifs.toneUri(ctx, id)
@@ -420,7 +420,7 @@ class WeckerService : Service() {
         // liegt die dunkle Seite offen, macht sie dem Weckbildschirm Platz
         AodActivity.toWecker()
         volume?.restore()
-        volume = AlarmVolume(this, Prefs.weckerVol).also { it.hold() }
+        volume = AlarmVolume(this, Prefs.weckerVolFor(r.ev.kind)).also { it.hold() }
         play(r.ev.kind)
         vibrator?.cancel()
         if (Prefs.weckerVib(r.ev.kind)) vibrate()

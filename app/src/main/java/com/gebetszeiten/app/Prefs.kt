@@ -172,10 +172,23 @@ object Prefs {
     fun weckerStep(k: Kind): Int = sp.getInt("wk_step_${k.name}", 10)
     fun setWeckerStep(k: Kind, v: Int) = edit { putInt("wk_step_${k.name}", v) }
     fun weckerTone(k: Kind): String {
-        val id = sp.getString("wk_tone_${k.name}", null) ?: "adhan"
-        return if (id == "adhan" && adhanUri == null && fajrAdhanUri == null) "alarm" else id
+        return weckerToneOwn(k) ?: weckerToneAll
     }
-    fun setWeckerTone(k: Kind, v: String) = edit { putString("wk_tone_${k.name}", v) }
+    private fun usable(id: String) = if (id == "adhan" && adhanUri == null && fajrAdhanUri == null) "alarm" else id
+
+    /** Allgemeiner Weckton; gilt für jedes Gebet ohne eigenen Ton. */
+    var weckerToneAll: String
+        get() = usable(sp.getString("wk_tone_all", null) ?: "adhan")
+        set(v) = edit { putString("wk_tone_all", v) }
+
+    /** Eigener Weckton dieses Gebets oder null = wie allgemein. */
+    fun weckerToneOwn(k: Kind): String? = sp.getString("wk_tone_${k.name}", null)?.let { usable(it) }
+    fun setWeckerToneOwn(k: Kind, v: String?) = edit { if (v == null) remove("wk_tone_${k.name}") else putString("wk_tone_${k.name}", v) }
+
+    /** Eigene Lautstärke dieses Gebets oder -1 = wie allgemein. */
+    fun weckerVolOwn(k: Kind): Int = sp.getInt("wk_volume_${k.name}", -1)
+    fun setWeckerVolOwn(k: Kind, v: Int) = edit { if (v < 0) remove("wk_volume_${k.name}") else putInt("wk_volume_${k.name}", v.coerceIn(10, 100)) }
+    fun weckerVolFor(k: Kind): Int = weckerVolOwn(k).let { if (it >= 0) it else weckerVol }
     fun weckerVib(k: Kind): Boolean = sp.getBoolean("wk_vib_${k.name}", true)
     fun setWeckerVib(k: Kind, v: Boolean) = edit { putBoolean("wk_vib_${k.name}", v) }
 
@@ -187,7 +200,7 @@ object Prefs {
     fun prayedOf(k: Kind): Long = sp.getLong("prayed_${k.name}", 0L)
     fun setPrayedOf(k: Kind, v: Long) = edit { putLong("prayed_${k.name}", v) }
 
-    /** Eigene Lautstärke des Gebetsweckers in Prozent, unabhängig von der des Handys */
+    /** Allgemeine Lautstärke der Gebetswecker in Prozent, unabhängig von der des Handys */
     var weckerVol: Int
         get() = sp.getInt("wk_volume", 80)
         set(v) = edit { putInt("wk_volume", v.coerceIn(10, 100)) }

@@ -39,7 +39,13 @@ import java.time.format.DateTimeFormatter
  * gilt nur solange er läutet, bleibt dabei auch bei den Lautstärketasten fest und wird danach zurückgestellt.
  */
 internal class AlarmVolume(private val ctx: Context, private val percent: Int) {
-    private var before = -1
+    companion object {
+        /** Lautstärke des Handys vorher; gemeinsam, falls Hörprobe und Wecker sich überschneiden */
+        private var original = -1
+        private var holders = 0
+    }
+
+    private var held = false
     private val handler = Handler(Looper.getMainLooper())
     private val am = ctx.getSystemService(AudioManager::class.java)
     private val max = (am?.getStreamMaxVolume(AudioManager.STREAM_ALARM) ?: 7).coerceAtLeast(1)
@@ -64,15 +70,19 @@ internal class AlarmVolume(private val ctx: Context, private val percent: Int) {
     }
 
     fun hold() {
-        if (before < 0) before = am?.getStreamVolume(AudioManager.STREAM_ALARM) ?: -1
+        if (!held) {
+            held = true
+            if (holders++ == 0) original = am?.getStreamVolume(AudioManager.STREAM_ALARM) ?: -1
+        }
         handler.removeCallbacks(keep)
         keep.run()
     }
 
     fun restore() {
         handler.removeCallbacks(keep)
-        if (before >= 0) set(before)
-        before = -1
+        if (!held) return
+        held = false
+        if (--holders == 0 && original >= 0) set(original)
     }
 }
 
@@ -94,18 +104,18 @@ object LockedWecker {
     /** Zeiten für später merken (nur schreiben, wenn sich etwas geändert hat). */
     fun save(ctx: Context, rings: List<WeckRing>) {
         try {
-            val text = rings.take(80).joinToString("\n") { "${it.at}|${it.ev.title}|${it.end.title} ${Fmt.time(it.end.at)}" }
+            val text = rings.take(80).joinToString("\n") { "${it.at}|${it.ev.title}|${it.end.title} ${Fmt.time(it.end.at)}|${Prefs.weckerVolFor(it.ev.kind)}" }
             val sp = store(ctx)
             val snooze = t("wk_snooze")
-            if (sp.getString("rings", "") == text && sp.getString("snooze", "") == snooze && sp.getInt("vol", 0) == Prefs.weckerVol) return
+            if (sp.getString("rings", "") == text && sp.getString("snooze", "") == snooze) return
             sp.edit().putString("rings", text).putString("wk", t("wk")).putString("snooze", snooze)
-                .putBoolean("h24", Prefs.use24).putInt("vol", Prefs.weckerVol).apply()
+                .putBoolean("h24", Prefs.use24).apply()
         } catch (e: Exception) {
         }
     }
 
     internal fun rings(ctx: Context): List<List<String>> =
-        (store(ctx).getString("rings", "") ?: "").split('\n').map { it.split('|') }.filter { it.size == 3 && it[0].toLongOrNull() != null }
+        (store(ctx).getString("rings", "") ?: "").split('\n').map { it.split('|') }.filter { it.size == 4 && it[0].toLongOrNull() != null }
 
     private fun intent(ctx: Context): PendingIntent = PendingIntent.getBroadcast(
         ctx, 26, Intent(ctx, LockedReceiver::class.java).setAction(ACTION).addFlags(Intent.FLAG_RECEIVER_FOREGROUND),
@@ -156,6 +166,7 @@ class LockedReceiver : BroadcastReceiver() {
                 try {
                     ctx.startForegroundService(
                         Intent(ctx, LockedWeckerService::class.java).putExtra("title", r[1]).putExtra("end", r[2])
+                            .putExtra("vol", r[3].toIntOrNull() ?: 80)
                     )
                 } catch (e: Exception) {
                 }
@@ -175,7 +186,7 @@ class LockedWeckerService : Service() {
     private var player: MediaPlayer? = null
     private var vib: Vibrator? = null
     private var wake: PowerManager.WakeLock? = null
-    private val volume by lazy { AlarmVolume(this, LockedWecker.store(this).getInt("vol", 80)) }
+    private var volume: AlarmVolume? = null
     private val handler = Handler(Looper.getMainLooper())
     private val quiet = Runnable { stopSelf() }
 
@@ -219,7 +230,8 @@ class LockedWeckerService : Service() {
             wake?.acquire(4 * 60_000L)
         } catch (e: Exception) {
         }
-        volume.hold()
+        volume?.restore()
+        volume = AlarmVolume(this, intent?.getIntExtra("vol", 80) ?: 80).also { it.hold() }
         val aa = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
         player?.release()
@@ -229,7 +241,7 @@ class LockedWeckerService : Service() {
             mp.setAudioAttributes(aa)
             mp.setDataSource(this, Uri.parse("android.resource://$packageName/raw/ton_gong"))
             mp.isLooping = true
-            mp.setVolume(volume.gain, volume.gain)
+            volume?.let { mp.setVolume(it.gain, it.gain) }
             mp.prepare()
             mp.start()
             player = mp
@@ -251,7 +263,7 @@ class LockedWeckerService : Service() {
         player?.release()
         player = null
         vib?.cancel()
-        volume.restore()
+        volume?.restore()
         try { wake?.let { if (it.isHeld) it.release() } } catch (e: Exception) { }
         screen?.finish()
         super.onDestroy()

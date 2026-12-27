@@ -29,7 +29,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -90,7 +89,7 @@ internal fun WeckerList(open: (Kind) -> Unit) {
             }
         }
     }
-    WeckerVolume(Wecker.KINDS.firstOrNull { Prefs.weckerOn(it) } ?: Kind.FAJR)
+    WeckerGeneral()
     WeckerHints(ctx)
     val log = Wecker.log()
     if (log.isNotEmpty()) Section(t("wk_log")) {
@@ -111,23 +110,24 @@ internal fun WeckerList(open: (Kind) -> Unit) {
     }
 }
 
-/** Lautstärke des Weckers, unabhängig vom Handy. Beim Loslassen spielt kurz der Weckton in dieser Lautstärke. */
+private data class Sample(val uri: Uri?, val percent: Int, val nr: Int)
+
+/** Hörprobe über die Wecker-Lautstärke: sample(Ton, Prozent) spielt 4 Sekunden, sample(null, 0) hält an. */
 @Composable
-private fun WeckerVolume(kind: Kind) {
+private fun rememberSampler(): (Uri?, Int) -> Unit {
     val ctx = LocalContext.current
-    val p = LocalPal.current
-    var value by remember { mutableIntStateOf(Prefs.weckerVol) }
-    var sample by remember { mutableIntStateOf(0) }
-    LaunchedEffect(sample) {
-        if (sample == 0 || Wecker.ringing != null) return@LaunchedEffect
-        val vol = AlarmVolume(ctx, Prefs.weckerVol)
+    var req by remember { mutableStateOf(Sample(null, 0, 0)) }
+    LaunchedEffect(req) {
+        val uri = req.uri
+        if (uri == null || Wecker.ringing != null) return@LaunchedEffect
+        val vol = AlarmVolume(ctx, req.percent)
         val mp = MediaPlayer()
         try {
             mp.setAudioAttributes(
                 android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_ALARM)
                     .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
             )
-            mp.setDataSource(ctx, Wecker.toneUri(ctx, kind) ?: Notifs.toneUri(ctx, "ton_gong"))
+            mp.setDataSource(ctx, uri)
             mp.isLooping = true
             mp.setVolume(vol.gain, vol.gain)
             mp.prepare()
@@ -135,7 +135,7 @@ private fun WeckerVolume(kind: Kind) {
             mp.start()
             // läutet inzwischen der echte Wecker, sofort Platz machen
             var n = 0
-            while (n < 30 && Wecker.ringing == null) {
+            while (n < 40 && Wecker.ringing == null) {
                 delay(100)
                 n++
             }
@@ -148,19 +148,49 @@ private fun WeckerVolume(kind: Kind) {
             vol.restore()
         }
     }
-    Section("", footer = t("wk_volume_sub")) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Txt(t("wk_volume"), 17, maxLines = 1, modifier = Modifier.weight(1f))
-                Txt("$value %", 16, color = p.sub, maxLines = 1)
-            }
-            Spacer(Modifier.height(4.dp))
-            VolumeSlider(value, 10, 100, onChange = { value = it }) {
-                Prefs.weckerVol = value
-                Wecker.schedule(ctx)
-                sample++
+    return { uri, percent -> req = Sample(uri, percent, req.nr + 1) }
+}
+
+/** Allgemein: Ton und Lautstärke für alle Gebete, die nichts Eigenes eingestellt haben. */
+@Composable
+private fun WeckerGeneral() {
+    val ctx = LocalContext.current
+    Prefs.version.intValue   // neu zeichnen, sobald sich eine Einstellung ändert
+    val sample = rememberSampler()
+    var open by remember { mutableStateOf(false) }
+    val tone = Prefs.weckerToneAll
+    Section(t("wk_general"), footer = t("wk_volume_sub")) {
+        ValueRow(t("mode_tone"), Wecker.toneLabel(tone), first = true) {
+            open = !open
+            if (!open) sample(null, 0)
+        }
+        if (open) Wecker.tones().forEach { id ->
+            CheckRow(Wecker.toneLabel(id), tone == id) {
+                Prefs.weckerToneAll = id
+                sample(Wecker.toneUri(ctx, Kind.DHUHR, id), Prefs.weckerVol)
             }
         }
+        VolumeRow(Prefs.weckerVol) {
+            Prefs.weckerVol = it
+            Wecker.schedule(ctx)
+            sample(Wecker.toneUri(ctx, Kind.DHUHR, Prefs.weckerToneAll), it)
+        }
+    }
+}
+
+/** Zeile mit Lautstärke-Regler; [onSet] kommt erst beim Loslassen. */
+@Composable
+private fun VolumeRow(saved: Int, onSet: (Int) -> Unit) {
+    val p = LocalPal.current
+    var value by remember(saved) { mutableIntStateOf(saved) }
+    Box(Modifier.padding(start = 16.dp).fillMaxWidth().height(0.5.dp).background(p.line))
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Txt(t("wk_volume"), 17, maxLines = 1, modifier = Modifier.weight(1f))
+            Txt("$value %", 16, color = p.sub, maxLines = 1)
+        }
+        Spacer(Modifier.height(4.dp))
+        VolumeSlider(value, 10, 100, onChange = { value = it }) { onSet(value) }
     }
 }
 
@@ -238,8 +268,7 @@ internal fun WeckerEditor(kind: Kind) {
     var openStart by remember(kind) { mutableIntStateOf(-1) }
     var openStep by remember(kind) { mutableStateOf(false) }
     var openTone by remember(kind) { mutableStateOf(false) }
-    var player by remember { mutableStateOf<MediaPlayer?>(null) }
-    DisposableEffect(Unit) { onDispose { player?.release() } }
+    val sample = rememberSampler()
 
     val on = Prefs.weckerOn(kind)
     val starts = Prefs.weckerStarts(kind)
@@ -319,31 +348,41 @@ internal fun WeckerEditor(kind: Kind) {
                 Wecker.changed(ctx)
             }
         }
-        val tone = Prefs.weckerTone(kind)
-        ValueRow(t("mode_tone"), Wecker.toneLabel(tone)) {
+        // Ton und Lautstärke: wie allgemein oder nur für dieses Gebet eigene
+        val own = Prefs.weckerToneOwn(kind)
+        ValueRow(t("mode_tone"), if (own == null) t("wk_general") else Wecker.toneLabel(own), sub = if (own == null) Wecker.toneLabel(Prefs.weckerToneAll) else null) {
             openTone = !openTone
-            if (!openTone) { player?.release(); player = null }
+            if (!openTone) sample(null, 0)
         }
-        if (openTone) Wecker.tones().forEach { id ->
-            CheckRow(Wecker.toneLabel(id), tone == id) {
-                Prefs.setWeckerTone(kind, id)
-                player?.release()
-                player = try {
-                    Wecker.toneUri(ctx, kind)?.let { MediaPlayer.create(ctx, it) }?.apply { start() }
-                } catch (e: Exception) {
-                    null
+        if (openTone) {
+            CheckRow(t("wk_general") + " · " + Wecker.toneLabel(Prefs.weckerToneAll), own == null) {
+                Prefs.setWeckerToneOwn(kind, null)
+                sample(Wecker.toneUri(ctx, kind), Prefs.weckerVolFor(kind))
+            }
+            Wecker.tones().forEach { id ->
+                CheckRow(Wecker.toneLabel(id), own == id) {
+                    Prefs.setWeckerToneOwn(kind, id)
+                    sample(Wecker.toneUri(ctx, kind), Prefs.weckerVolFor(kind))
                 }
             }
+        }
+        val ownVol = Prefs.weckerVolOwn(kind)
+        ToggleRow(t("wk_volume_own"), ownVol >= 0, sub = if (ownVol >= 0) null else t("wk_general") + " · " + Prefs.weckerVol + " %") {
+            Prefs.setWeckerVolOwn(kind, if (it) Prefs.weckerVol else -1)
+            Wecker.schedule(ctx)
+        }
+        if (ownVol >= 0) VolumeRow(ownVol) {
+            Prefs.setWeckerVolOwn(kind, it)
+            Wecker.schedule(ctx)
+            sample(Wecker.toneUri(ctx, kind), it)
         }
         ToggleRow(t("wk_vib"), Prefs.weckerVib(kind)) { Prefs.setWeckerVib(kind, it) }
     }
 
-    WeckerVolume(kind)
     WeckerHints(ctx)
     Section("") {
         ButtonRow(t("wk_test"), first = true) {
-            player?.release()
-            player = null
+            sample(null, 0)
             Wecker.test(ctx, kind)
         }
     }
