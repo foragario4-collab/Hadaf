@@ -46,6 +46,7 @@ state() {
   adb shell dumpsys notification --noredact | grep -A30 "pkg=$PKG.*id=6" | grep -iE "NotificationRecord|mSound|sound=" | head -4 | cut -c1-220
   adb shell "grep -E 'wk_log' /data/data/$PKG/shared_prefs/einstellungen.xml"
   adb logcat -d -v time | grep -iE "FATAL|AndroidRuntime|AudioHardening|would be muted|volume.*$PKG" | tail -12 | cut -c1-260
+  adb shell dumpsys notification --noredact | grep -E "NotificationRecord.*pkg=$PKG" | grep -oE "id=[0-9]+|channel=[a-z_]+|flags=[A-Z_|]+" | tr "\n" " "; echo
   adb logcat -c
 }
 # 1. Gesperrt, dunkel, Tiefschlaf. Fajr 02.01. in Wien ca. 06:1x, Läuten 20 Min danach
@@ -64,6 +65,7 @@ adb shell dumpsys battery unplug; adb shell dumpsys deviceidle force-idle
 adb shell "date $M0"; sleep 45; state "1 dunkel + Tiefschlaf"
 adb exec-out screencap -p > /tmp/1.png
 sleep 30; state "1b nach 75 s (muss noch laeuten)"
+adb shell input keyevent KEYCODE_SLEEP; sleep 8; state "1c Ein-/Aus-Taste beim Laeuten"
 # 2. nächste Läut-Zeit, App-Prozess vorher beendet
 adb shell am broadcast -n $PKG/.AlarmReceiver -a com.gebetszeiten.app.WECKER_SNOOZE >/dev/null; sleep 3
 adb shell am kill $PKG; adb shell "kill -9 \$(pidof $PKG)"; sleep 2

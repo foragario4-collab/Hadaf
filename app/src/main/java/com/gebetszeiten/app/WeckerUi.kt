@@ -67,6 +67,8 @@ import kotlinx.coroutines.delay
 internal const val GLYPH_ALARM =
     "M12 6.5a7 7 0 1 0 0 14a7 7 0 1 0 0-14zM12 10v3.8l2.4 1.6M3.8 6.6L7 3.9M20.2 6.6L17 3.9"
 
+internal const val GLYPH_BELL = "M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2H4.5zM10 21.2h4"
+internal const val GLYPH_BELL_OFF = "M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2H4.5zM10 21.2h4M4 3.5l16 17"
 internal const val GLYPH_CHECK = "M5 12.5l4.5 4.5L19 7.5"
 
 private val MIN_PRESETS = listOf(5, 10, 15, 20, 30, 40, 50, 60, 90)
@@ -74,7 +76,7 @@ private val STEP_PRESETS = listOf(5, 10, 15, 20, 30)
 
 /** Liste aller fünf Gebete mit Schalter; Antippen öffnet die Einstellungen dieses Gebets. */
 @Composable
-internal fun WeckerList(open: (Kind) -> Unit) {
+internal fun WeckerList(history: () -> Unit, open: (Kind) -> Unit) {
     val ctx = LocalContext.current
     val now = System.currentTimeMillis()
     Section("", footer = t("wk_foot")) {
@@ -89,24 +91,63 @@ internal fun WeckerList(open: (Kind) -> Unit) {
             }
         }
     }
+    val last = Wecker.log().let { l -> l.firstOrNull()?.let { f -> l.filter { it.kind == f.kind && Times.today(it.at) == Times.today(f.at) } } }
+    Section("") {
+        ValueRow(t("wk_history"), "", first = true, sub = last?.let { it[0].kind.label + " · " + Wecker.outcome(it).second }) { history() }
+    }
     WeckerGeneral()
     WeckerHints(ctx)
-    val log = Wecker.log()
-    if (log.isNotEmpty()) Section(t("wk_log")) {
-        log.forEachIndexed { i, r ->
-            RowBase(i == 0) {
-                LabelCol(r.kind.label, java.time.Instant.ofEpochMilli(r.at).atZone(Times.zone()).format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.")) + " · " + Fmt.time(r.at))
-                Txt(
-                    when (r.how) {
-                        "snooze" -> t("wk_snooze")
-                        "awake" -> t("wk_awake")
-                        "prayed" -> t("wk_l_prayed")
-                        "none" -> t("wk_l_none")
-                        else -> t("wk_l_ring")
-                    }, 15, color = LocalPal.current.sub, maxLines = 1
-                )
+}
+
+/** Verlauf: jedes Gebet je Tag mit allen Läut-Zeiten – erledigt (grün), keine Reaktion (orange), nicht geläutet (rot). */
+@Composable
+internal fun WeckerHistory() {
+    Prefs.version.intValue
+    val p = LocalPal.current
+    val today = Times.today()
+    val days = Wecker.log().groupBy { Times.today(it.at) }.toSortedMap(compareByDescending { it })
+    if (days.isEmpty()) {
+        Txt(t("wk_h_empty"), 16, color = p.sub, align = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 40.dp))
+        return
+    }
+    val open = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>() }
+    days.forEach { (day, rows) ->
+        Txt(
+            when (day) {
+                today -> t("today_title")
+                today.minusDays(1) -> t("yesterday")
+                else -> day.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy"))
+            }, 14, FontWeight.Medium, p.sub, maxLines = 1, modifier = Modifier.padding(start = 16.dp, bottom = 8.dp)
+        )
+        rows.groupBy { it.kind }.entries.sortedByDescending { e -> e.value.maxOf { it.at } }.forEach { (kind, list) ->
+            val (level, text) = Wecker.outcome(list)
+            val c = when (level) { 0 -> Color(0xFF2FBF8F); 1 -> Color(0xFFF2A33A); else -> badColor(p) }
+            val key = "$day$kind"
+            val isOpen = open[key] ?: (day == today || level == 2)
+            Column(
+                Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(18.dp)).background(p.card)
+                    .tap(scale = 0.98f) { open[key] = !isOpen }.padding(horizontal = 16.dp, vertical = 14.dp)
+            ) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.width(36.dp).height(36.dp).clip(RoundedCornerShape(18.dp)).background(c.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
+                        GlyphIcon(when (level) { 0 -> GLYPH_CHECK; 1 -> GLYPH_BELL; else -> GLYPH_BELL_OFF }, c, 20.dp)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Txt(kind.label, 17, FontWeight.Medium, maxLines = 1)
+                        Txt(text, 14, color = if (level == 2) c else p.sub, maxLines = 2)
+                    }
+                }
+                if (isOpen) list.sortedBy { it.at }.forEach { r ->
+                    Row(Modifier.fillMaxWidth().padding(start = 48.dp, top = 9.dp)) {
+                        Txt(Fmt.time(r.at), 14, FontWeight.Medium, maxLines = 1)
+                        Spacer(Modifier.width(12.dp))
+                        Txt(Wecker.rowText(r), 14, color = if (r.how == "missed") badColor(p) else p.sub, align = TextAlign.End, maxLines = 3, modifier = Modifier.weight(1f))
+                    }
+                }
             }
         }
+        Spacer(Modifier.height(10.dp))
     }
 }
 
@@ -242,12 +283,18 @@ private fun WeckerHints(ctx: Context) {
     val dnd = ctx.getSystemService(android.app.NotificationManager::class.java)?.currentInterruptionFilter ==
         android.app.NotificationManager.INTERRUPTION_FILTER_NONE
     val red = badColor(LocalPal.current)
-    if (full && !dnd) return
+    val restr = Wecker.restricted(ctx)
+    if (full && !dnd && !restr) return
     Section("") {
         if (dnd) ButtonRow(t("wk_dnd"), first = true, color = red) {
             try { ctx.startActivity(Intent("android.settings.ZEN_MODE_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { }
         }
-        if (!full) ButtonRow(t("wk_fsi"), first = !dnd, color = red) {
+        if (restr) ButtonRow(t("wk_h_restr"), first = !dnd, color = red) {
+            try {
+                ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (e: Exception) { }
+        }
+        if (!full) ButtonRow(t("wk_fsi"), first = !dnd && !restr, color = red) {
             try {
                 ctx.startActivity(
                     Intent("android.settings.MANAGE_APP_USE_FULL_SCREEN_INTENT", Uri.parse("package:" + ctx.packageName))
@@ -442,6 +489,24 @@ private fun StepKey(label: String, onClick: () -> Unit) {
 
 /** Weckbildschirm über der Sperre. Schließt sich, sobald nicht mehr geläutet wird. */
 class WeckerActivity : ComponentActivity() {
+    companion object {
+        /** Ist der Weckbildschirm gerade zu sehen? */
+        @Volatile var shown = false
+    }
+
+    override fun onStart() {
+        super.onStart()
+        shown = true
+        WeckerService.onShown(this)
+    }
+
+    override fun onStop() {
+        shown = false
+        // Ein-/Aus-Taste oder weggewischt: läutet weiter, dann spielt das System
+        WeckerService.checkLater(this, 1_500L)
+        super.onStop()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Prefs.init(this)

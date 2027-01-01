@@ -43,6 +43,8 @@ object Wecker {
     const val CHANNEL = "wecker"
     const val RING_ID = 61
     const val WAIT_ID = 62
+    const val SOUND_ID = 64
+    const val MISSED_ID = 65
 
     /** Läutet gerade (null = still). Oberfläche und Dienst schauen beide hierauf. */
     var ringing by mutableStateOf<WeckRing?>(null)
@@ -181,8 +183,12 @@ object Wecker {
         if (Prefs.weckerLast > now + 60_000L) Prefs.weckerLast = now
         // Gerade fällige, noch nicht geläutete Zeit nicht überspringen (zeitgleich mit der Live-Anzeige)
         val from = maxOf(Prefs.weckerLast, now - 90_000L)
+        audit(ctx, now)
         val list = all(now)
         val r = list.firstOrNull { it.at > from }
+        // jede geplante Zeit aufschreiben; was später nicht abgehakt ist, hat nicht geläutet
+        val plan = list.filter { it.at > now - 95_000L }.take(80).joinToString("\n") { "${it.at}|${it.ev.kind.name}" }
+        if (plan != Prefs.weckerPlan) Prefs.weckerPlan = plan
         // dieselben Zeiten auch für den Fall, dass das Handy neu startet und noch nicht entsperrt ist
         LockedWecker.save(ctx, list.filter { it.at > now })
         val pi = ringIntent(ctx, 20, Intent(ctx, AlarmReceiver::class.java).setAction(ACTION_RING).addFlags(Intent.FLAG_RECEIVER_FOREGROUND))
@@ -231,28 +237,106 @@ object Wecker {
 
     // ---------- Verlauf: wann hat er geläutet und wodurch wurde er still ----------
 
-    data class LogRow(val at: Long, val kind: Kind, val how: String)
+    /** [at] geplante Zeit, [how] ring/snooze/awake/prayed/none/missed, [real] wann zuletzt etwas passierte, [why] Grund. */
+    data class LogRow(val at: Long, val kind: Kind, val how: String, val real: Long = 0L, val why: String = "")
 
     fun log(): List<LogRow> = Prefs.weckerLog.split('\n').mapNotNull { l ->
         val p = l.split('|')
         val k = Kind.entries.firstOrNull { it.name == p.getOrNull(1) }
         val at = p[0].toLongOrNull()
-        if (k == null || at == null || p.size < 3) null else LogRow(at, k, p[2])
+        if (k == null || at == null || p.size < 3) null
+        else LogRow(at, k, p[2], p.getOrNull(3)?.toLongOrNull() ?: at, p.getOrNull(4) ?: "")
     }
 
+    /** 30 Tage aufheben, neueste zuerst. */
     private fun saveLog(l: List<LogRow>) {
-        Prefs.weckerLog = l.take(8).joinToString("\n") { "${it.at}|${it.kind.name}|${it.how}" }
+        val old = System.currentTimeMillis() - 30 * 86_400_000L
+        Prefs.weckerLog = l.filter { it.at > old }.sortedByDescending { it.at }.take(400)
+            .joinToString("\n") { "${it.at}|${it.kind.name}|${it.how}|${it.real}|${it.why}" }
     }
 
-    internal fun logStart(r: WeckRing) {
-        if (!r.test) saveLog(listOf(LogRow(System.currentTimeMillis(), r.ev.kind, "ring")) + log())
+    internal fun logStart(ctx: Context, r: WeckRing) {
+        if (r.test) return
+        val dnd = ctx.getSystemService(NotificationManager::class.java)?.currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_NONE
+        saveLog(listOf(LogRow(r.at, r.ev.kind, "ring", System.currentTimeMillis(), if (dnd) "dnd" else "")) + log().filter { it.at != r.at })
+    }
+
+    /** Kurz nach dem Start: Ist der Wecker-Ton des Handys trotzdem stumm? Dann steht es im Verlauf. */
+    internal fun logMuted() {
+        val r = ringing ?: return
+        if (!r.test) saveLog(log().map { if (it.at == r.at && it.why.isEmpty()) it.copy(why = "mute") else it })
     }
 
     private fun logEnd(how: String) {
-        if (ringing?.test != false) return
-        val l = log()
-        if (l.firstOrNull()?.how == "ring") saveLog(listOf(l[0].copy(how = how)) + l.drop(1))
+        val r = ringing ?: return
+        if (!r.test) saveLog(log().map { if (it.at == r.at && it.how == "ring") it.copy(how = how, real = System.currentTimeMillis()) else it })
     }
+
+    /** Geplante Zeiten, die vorbei sind und nie abgehakt wurden: in den Verlauf und als Mitteilung. */
+    private fun audit(ctx: Context, now: Long) {
+        try {
+            val locked = LockedWecker.takeRung(ctx)
+            if (locked.isNotEmpty()) saveLog(locked.map { LogRow(it.first, it.second, "none", it.first) } + log().filter { o -> locked.none { it.first == o.at } })
+            val have = log().map { it.at }.toSet()
+            val miss = Prefs.weckerPlan.split('\n').mapNotNull { l ->
+                val at = l.substringBefore('|').toLongOrNull()
+                val k = Kind.entries.firstOrNull { it.name == l.substringAfter('|', "") }
+                if (at == null || k == null || at >= now - 95_000L || at in have) null else at to k
+            }
+            if (miss.isEmpty()) return
+            val boot = now - android.os.SystemClock.elapsedRealtime()
+            val rows = miss.map { (at, k) ->
+                LogRow(at, k, "missed", at, if (boot > at) "off" else if (restricted(ctx)) "restricted" else "unknown")
+            }
+            saveLog(rows + log())
+            val last = rows.maxByOrNull { it.at } ?: return
+            if (now - last.at > 24 * 3600_000L) return
+            val b = Notification.Builder(ctx, Notifs.CH_REMIND)
+                .setSmallIcon(R.drawable.ic_notif).setColor(0xFFF2A33A.toInt())
+                .setContentTitle(t("wk_h_notif")).setContentText(last.kind.label + " " + Fmt.time(last.at) + " · " + whyText(last))
+                .setContentIntent(Notifs.openApp(ctx)).setAutoCancel(true)
+            Notifs.plain(ctx, b, Notifs.Card(t("wk_h_notif"), last.kind.label + " · " + whyText(last), clock = Fmt.time(last.at), subInBig = true))
+            ctx.getSystemService(NotificationManager::class.java)?.notify(MISSED_ID, b.build())
+        } catch (e: Exception) {
+        }
+    }
+
+    /** Akku-Einstellung „Eingeschränkt“: Android bremst dann auch den Wecker. */
+    fun restricted(ctx: Context): Boolean =
+        Build.VERSION.SDK_INT >= 28 && ctx.getSystemService(android.app.ActivityManager::class.java)?.isBackgroundRestricted == true
+
+    fun whyText(r: LogRow): String = when (r.why) {
+        "off" -> t("wk_h_off")
+        "dnd" -> t("wk_h_dnd")
+        "mute" -> t("wk_h_mute")
+        "restricted" -> t("wk_h_restr")
+        "unknown" -> t("wk_h_unknown")
+        else -> ""
+    }
+
+    fun rowText(r: LogRow): String = when (r.how) {
+        "missed" -> whyText(r)
+        else -> listOf(
+            t("wk_l_ring"),
+            when (r.how) { "snooze" -> t("wk_snooze"); "awake" -> t("wk_awake"); "prayed" -> t("wk_l_prayed"); "none" -> t("wk_l_none"); else -> "" },
+            whyText(r)
+        ).filter { it.isNotEmpty() }.joinToString(", ")
+    }
+
+    /** Ein Gebet an einem Tag zusammengefasst: 0 = erledigt, 1 = geläutet ohne Reaktion, 2 = nicht geläutet. */
+    fun outcome(rows: List<LogRow>): Pair<Int, String> {
+        val end = rows.firstOrNull { it.how == "awake" || it.how == "prayed" }
+        val rang = rows.filter { it.how != "missed" }
+        return when {
+            end?.how == "awake" -> 0 to t("wk_h_awake", Fmt.time(end.real))
+            end != null -> 0 to t("wk_l_prayed") + " · " + Fmt.time(end.real)
+            rang.isEmpty() -> 2 to t("wk_h_missed")
+            else -> 1 to t("wk_h_rang", rang.size) + (if (rang.maxByOrNull { it.at }?.how == "none") ", " + t("wk_l_none") else "")
+        }
+    }
+
+    /** Was der Wecker bei diesem Gebet gemacht hat, oder null. */
+    fun outcomeOf(ev: Ev): String? = log().filter { it.kind == ev.kind && Math.abs(it.at - ev.at) < 12 * 3600_000L }.ifEmpty { null }?.let { outcome(it).second }
 
     /** Still bis zum nächsten Schritt (Schlummern oder keine Reaktion). */
     fun snooze(ctx: Context, how: String = "snooze") {
@@ -285,7 +369,34 @@ object Wecker {
     private fun stop(ctx: Context) {
         ringing = null
         ctx.stopService(Intent(ctx, WeckerService::class.java))
-        ctx.getSystemService(NotificationManager::class.java)?.cancel(RING_ID)
+        ctx.getSystemService(NotificationManager::class.java)?.let { it.cancel(RING_ID); it.cancel(SOUND_ID) }
+    }
+
+    /**
+     * Ton über das System statt über die App. Ab Android 17 kann das System Ton einer App, die man nicht sieht,
+     * stummschalten – eine Mitteilung mit Weckton spielt Android dagegen selbst, in Schleife, bis sie weg ist.
+     */
+    internal fun systemSound(ctx: Context, r: WeckRing) {
+        try {
+            val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
+            val tone = Prefs.weckerTone(r.ev.kind).let { if (it == "adhan") "alarm" else it }
+            val vib = Prefs.weckerVib(r.ev.kind)
+            val id = "wecker_ton_$tone" + (if (vib) "_v" else "")
+            nm.createNotificationChannel(NotificationChannel(id, t("wk") + " · " + toneLabel(tone), NotificationManager.IMPORTANCE_HIGH).apply {
+                setSound(
+                    if (tone == "alarm") RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) else Notifs.toneUri(ctx, tone),
+                    AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+                )
+                enableVibration(vib)
+                if (vib) vibrationPattern = longArrayOf(0, 700, 500, 700, 500)
+                setShowBadge(false)
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            })
+            val n = WeckerService.builder(ctx, r, id).setTimeoutAfter(3 * 60_000L).build()
+            n.flags = n.flags or Notification.FLAG_INSISTENT
+            nm.notify(SOUND_ID, n)
+        } catch (e: Exception) {
+        }
     }
 
     fun snoozeIntent(ctx: Context): PendingIntent =
@@ -324,6 +435,28 @@ object Wecker {
 class WeckerService : Service() {
     companion object {
         private var wake: PowerManager.WakeLock? = null
+        private val main = Handler(Looper.getMainLooper())
+        private var current: WeckerService? = null
+
+        /** Ist der Weckbildschirm nach [ms] nicht zu sehen, übernimmt das System den Ton. */
+        fun checkLater(ctx: Context, ms: Long) {
+            val app = ctx.applicationContext
+            val r = Wecker.ringing ?: return
+            main.postDelayed({
+                if (Wecker.ringing === r && !WeckerActivity.shown) {
+                    Wecker.systemSound(app, r)
+                    current?.silent()
+                }
+            }, ms)
+        }
+
+        /** Weckbildschirm ist zu sehen: ab jetzt darf die App sicher selbst spielen – Ton frisch starten. */
+        fun onShown(ctx: Context) {
+            val r = Wecker.ringing ?: return
+            ctx.getSystemService(NotificationManager::class.java)?.cancel(Wecker.SOUND_ID)
+            val s = current
+            if (s != null) s.again(r) else start(ctx, r)
+        }
 
         fun start(ctx: Context, r: WeckRing) {
             Wecker.ringing = r
@@ -334,6 +467,7 @@ class WeckerService : Service() {
                     ?.apply { setReferenceCounted(false); acquire(6 * 60_000L) }
             } catch (e: Exception) {
             }
+            checkLater(ctx, 4_000L)
             try {
                 ctx.startForegroundService(Intent(ctx, WeckerService::class.java))
             } catch (e: Exception) {
@@ -354,12 +488,16 @@ class WeckerService : Service() {
                     lockscreenVisibility = Notification.VISIBILITY_PUBLIC
                 }
             )
+            return builder(ctx, r, Wecker.CHANNEL).build()
+        }
+
+        fun builder(ctx: Context, r: WeckRing, channel: String): Notification.Builder {
             val open = PendingIntent.getActivity(
                 ctx, 24,
                 Intent(ctx, WeckerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
-            val b = Notification.Builder(ctx, Wecker.CHANNEL)
+            val b = Notification.Builder(ctx, channel)
                 .setSmallIcon(R.drawable.ic_notif)
                 .setColor(0xFFF2A33A.toInt())
                 .setContentTitle(t("wk") + " · " + r.ev.title)
@@ -375,7 +513,7 @@ class WeckerService : Service() {
             b.addAction(Notification.Action.Builder(null, t("wk_awake"), open).build())
             // Probe: der Weckbildschirm ist schon offen, kein Banner darüber
             if (r.test) b.setGroup("wecker_test").setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)
-            return b.build()
+            return b
         }
     }
 
@@ -400,7 +538,8 @@ class WeckerService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        Wecker.logStart(r)
+        current = this
+        Wecker.logStart(this, r)
         getSystemService(NotificationManager::class.java)?.cancel(Wecker.WAIT_ID)
         try {
             foreground(notification(this, r))
@@ -421,14 +560,35 @@ class WeckerService : Service() {
         AodActivity.toWecker()
         volume?.restore()
         volume = AlarmVolume(this, Prefs.weckerVolFor(r.ev.kind)).also { it.hold() }
-        play(r.ev.kind)
-        vibrator?.cancel()
-        if (Prefs.weckerVib(r.ev.kind)) vibrate()
+        again(r)
+        // Kontrolle für den Verlauf: steht der Wecker-Ton des Handys trotz allem auf stumm?
+        handler.postDelayed({
+            try {
+                val am = getSystemService(android.media.AudioManager::class.java)
+                if (am != null && (am.isStreamMute(android.media.AudioManager.STREAM_ALARM) || am.getStreamVolume(android.media.AudioManager.STREAM_ALARM) == 0)) Wecker.logMuted()
+            } catch (e: Exception) {
+            }
+        }, 6_000L)
         val longest = if (Prefs.weckerTone(r.ev.kind) == "adhan") 5 * 60_000L else 3 * 60_000L
         val ms = minOf(longest, (Prefs.weckerStep(r.ev.kind) * 60_000L - 15_000L).coerceAtLeast(30_000L))
         handler.removeCallbacks(timeout)
         handler.postDelayed(timeout, ms)
         return START_NOT_STICKY
+    }
+
+    /** Ton und Vibration (neu) starten. */
+    private fun again(r: WeckRing) {
+        volume?.hold()
+        play(r.ev.kind)
+        vibrator?.cancel()
+        if (Prefs.weckerVib(r.ev.kind)) vibrate()
+    }
+
+    /** Das System spielt jetzt: eigener Ton aus, Lautstärke bleibt gehalten. */
+    private fun silent() {
+        player?.release()
+        player = null
+        vibrator?.cancel()
     }
 
     private fun foreground(n: Notification) {
@@ -476,6 +636,7 @@ class WeckerService : Service() {
     }
 
     override fun onDestroy() {
+        if (current === this) current = null
         handler.removeCallbacksAndMessages(null)
         player?.release()
         player = null

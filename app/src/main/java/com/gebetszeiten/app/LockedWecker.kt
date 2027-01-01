@@ -104,7 +104,7 @@ object LockedWecker {
     /** Zeiten für später merken (nur schreiben, wenn sich etwas geändert hat). */
     fun save(ctx: Context, rings: List<WeckRing>) {
         try {
-            val text = rings.take(80).joinToString("\n") { "${it.at}|${it.ev.title}|${it.end.title} ${Fmt.time(it.end.at)}|${Prefs.weckerVolFor(it.ev.kind)}" }
+            val text = rings.take(80).joinToString("\n") { "${it.at}|${it.ev.title}|${it.end.title} ${Fmt.time(it.end.at)}|${Prefs.weckerVolFor(it.ev.kind)}|${it.ev.kind.name}" }
             val sp = store(ctx)
             val snooze = t("wk_snooze")
             if (sp.getString("rings", "") == text && sp.getString("snooze", "") == snooze) return
@@ -115,7 +115,20 @@ object LockedWecker {
     }
 
     internal fun rings(ctx: Context): List<List<String>> =
-        (store(ctx).getString("rings", "") ?: "").split('\n').map { it.split('|') }.filter { it.size == 4 && it[0].toLongOrNull() != null }
+        (store(ctx).getString("rings", "") ?: "").split('\n').map { it.split('|') }.filter { it.size == 5 && it[0].toLongOrNull() != null }
+
+    /** Vor dem Entsperren geläutete Zeiten abholen (für den Verlauf). */
+    fun takeRung(ctx: Context): List<Pair<Long, Kind>> {
+        val sp = store(ctx)
+        val text = sp.getString("rung", "") ?: ""
+        if (text.isEmpty()) return emptyList()
+        sp.edit().remove("rung").apply()
+        return text.split('\n').mapNotNull { l ->
+            val at = l.substringBefore('|').toLongOrNull()
+            val k = Kind.entries.firstOrNull { it.name == l.substringAfter('|', "") }
+            if (at == null || k == null) null else at to k
+        }
+    }
 
     private fun intent(ctx: Context): PendingIntent = PendingIntent.getBroadcast(
         ctx, 26, Intent(ctx, LockedReceiver::class.java).setAction(ACTION).addFlags(Intent.FLAG_RECEIVER_FOREGROUND),
@@ -162,7 +175,7 @@ class LockedReceiver : BroadcastReceiver() {
                 at <= now + 2_000L && at > now - 5 * 60_000L && at > sp.getLong("last", 0L)
             }
             if (r != null) {
-                sp.edit().putLong("last", r[0].toLong()).commit()
+                sp.edit().putLong("last", r[0].toLong()).putString("rung", (sp.getString("rung", "") ?: "") + r[0] + "|" + r[4] + "\n").commit()
                 try {
                     ctx.startForegroundService(
                         Intent(ctx, LockedWeckerService::class.java).putExtra("title", r[1]).putExtra("end", r[2])
@@ -181,6 +194,10 @@ class LockedWeckerService : Service() {
     companion object {
         /** Schließt den Weckbildschirm, sobald es still ist. */
         @Volatile var screen: LockedWeckerActivity? = null
+        private var current: LockedWeckerService? = null
+
+        /** Weckbildschirm ist zu sehen: Ton frisch starten (Android 17 kann ihn vorher stummschalten). */
+        fun onShown() { current?.play() }
     }
 
     private var player: MediaPlayer? = null
@@ -232,6 +249,22 @@ class LockedWeckerService : Service() {
         }
         volume?.restore()
         volume = AlarmVolume(this, intent?.getIntExtra("vol", 80) ?: 80).also { it.hold() }
+        current = this
+        play()
+        try {
+            vib = getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+            vib?.vibrate(
+                VibrationEffect.createWaveform(longArrayOf(0, 700, 500), 0),
+                AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build()
+            )
+        } catch (e: Exception) {
+        }
+        handler.removeCallbacks(quiet)
+        handler.postDelayed(quiet, 3 * 60_000L)
+        return START_NOT_STICKY
+    }
+
+    private fun play() {
         val aa = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
         player?.release()
@@ -248,17 +281,10 @@ class LockedWeckerService : Service() {
         } catch (e: Exception) {
             mp.release()
         }
-        try {
-            vib = getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-            vib?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 700, 500), 0), aa)
-        } catch (e: Exception) {
-        }
-        handler.removeCallbacks(quiet)
-        handler.postDelayed(quiet, 3 * 60_000L)
-        return START_NOT_STICKY
     }
 
     override fun onDestroy() {
+        current = null
         handler.removeCallbacksAndMessages(null)
         player?.release()
         player = null
@@ -313,6 +339,11 @@ class LockedWeckerActivity : Activity() {
             addView(View(this@LockedWeckerActivity), LinearLayout.LayoutParams(1, 0, 1f))
             addView(button, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (72 * d).toInt()))
         })
+    }
+
+    override fun onStart() {
+        super.onStart()
+        LockedWeckerService.onShown()
     }
 
     @Deprecated("Zurück beendet das Läuten nicht aus Versehen")

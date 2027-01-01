@@ -293,7 +293,8 @@ fun SettingsScreen(v: Int, onBack: () -> Unit = {}) {
                             }
                         }
                     }
-                    "wecker" -> WeckerList { page = "wk_" + it.name }
+                    "wecker" -> WeckerList({ page = "wk_history" }) { page = "wk_" + it.name }
+                    "wk_history" -> WeckerHistory()
                     in Wecker.KINDS.map { "wk_" + it.name } -> WeckerEditor(Kind.valueOf(pg.removePrefix("wk_")))
                     "sound" -> {
                         Section(t("sec_tone"), footer = t("tone_footer")) {
@@ -827,6 +828,7 @@ private fun parentPage(pg: String): String = if (pg.startsWith("wk_")) "wecker" 
 
 private fun pageTitle(pg: String): String = when (pg) {
     "wecker" -> t("wk")
+    "wk_history" -> t("wk_history")
     in Wecker.KINDS.map { "wk_" + it.name } -> t("wk") + " · " + Kind.valueOf(pg.removePrefix("wk_")).label
     "loc" -> t("sec_location")
     "calc" -> t("sec_calc")

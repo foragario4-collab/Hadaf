@@ -278,7 +278,7 @@ internal fun PrayerSheet(e: Ev, now: Long, nextAt: Long?, onClose: () -> Unit, o
                 // Wecker (öffnet seine Einstellungen im selben Blatt)
                 if (e.kind.prayer) {
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(p.bg)) {
-                        SheetRow(GLYPH_ALARM, Color(0xFFF2A33A), t("wk"), Wecker.summary(e.kind, now), chevron = true, sub = Wecker.startText(e.kind, now)) {
+                        SheetRow(GLYPH_ALARM, Color(0xFFF2A33A), t("wk"), Wecker.summary(e.kind, now), chevron = true, sub = Wecker.outcomeOf(e) ?: Wecker.startText(e.kind, now)) {
                             stopAll()
                             wecker = true
                         }

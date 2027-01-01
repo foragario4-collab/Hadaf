@@ -205,6 +205,11 @@ object Prefs {
         get() = sp.getInt("wk_volume", 80)
         set(v) = edit { putInt("wk_volume", v.coerceIn(10, 100)) }
 
+    /** Geplante Läut-Zeiten (Zeit|Gebet), zum Abhaken */
+    var weckerPlan: String
+        get() = sp.getString("wk_plan", null) ?: ""
+        set(v) = edit { putString("wk_plan", v) }
+
     /** Verlauf der letzten Läut-Zeiten (Zeit|Gebet|wodurch still) */
     var weckerLog: String
         get() = sp.getString("wk_log", null) ?: ""
