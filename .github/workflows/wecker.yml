@@ -13,8 +13,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {api: "36", target: google_apis}
-          - {api: "37.0", target: google_apis_ps16k}
+          - {api: "37.0", target: google_apis_ps16k, streng: "0"}
+          - {api: "37.0", target: google_apis_ps16k, streng: "1"}
+    env:
+      STRENG: ${{ matrix.streng }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
